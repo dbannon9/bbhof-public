@@ -58,6 +58,25 @@ table.data tbody tr:hover{background:rgba(255,255,255,.04)}
 .player-list .name{font-weight:600}
 .player-list .span{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 
+/* Player links in tables: like the players list, no underline */
+a.plink{text-decoration:none;font-weight:600}
+a.plink:hover{text-decoration:underline}
+
+/* Percentage cells fill left to right in proportion to the value */
+td.fill{background-image:linear-gradient(to right,var(--bar) var(--pct),transparent var(--pct));
+background-repeat:no-repeat}
+
+/* Search box with suggestions on each player page */
+.player-search{position:relative;margin-top:0}
+.suggest{position:absolute;left:0;right:0;top:100%;z-index:10;list-style:none;margin:4px 0 0;padding:4px 0;
+background:var(--panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.suggest[hidden]{display:none}
+.suggest a{display:flex;justify-content:space-between;gap:16px;padding:8px 14px;text-decoration:none}
+.suggest li.on a,.suggest a:hover{background:rgba(186,12,47,.35)}
+.suggest .name{font-weight:600}
+.suggest .span{color:var(--muted);font-variant-numeric:tabular-nums}
+.suggest .none{padding:8px 14px;color:var(--muted)}
+
 /* Tracker grid (from app/tracker_table.py) */
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;min-height:30px;align-items:center;
 color:var(--muted);font-size:12px;padding:0 2px}

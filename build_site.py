@@ -16,6 +16,7 @@ app/.streamlit/secrets.toml next to this folder, for local builds.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -176,6 +177,12 @@ def main() -> None:
         index_rows.append({"name": p.player_name, "slug": slugs[p.player_id],
                            "years": on_ballot[p.player_id]})
     write("players", "players_index.html", page="players", players=index_rows)
+
+    # Player list for the search box on each player page (names and years only)
+    search = [[r["name"], r["slug"], min(r["years"]), max(r["years"])] for r in index_rows]
+    (OUT / "static" / "players.js").write_text(
+        "window.BBHOF_PLAYERS = " + json.dumps(search, ensure_ascii=False, default=int) + ";\n",
+        encoding="utf-8")
 
     print(f"Built {len(years)} years and {len(index_rows)} players into {OUT}")
 
