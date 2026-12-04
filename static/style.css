@@ -114,10 +114,16 @@ vertical-align:bottom;font-weight:400}
 .tracker tr.voter td.stick{font-weight:600;font-size:12px}
 .tracker tr.voter td.stick.ft{background:var(--new-bg);color:var(--text)}
 .tracker tr.voter td.stick.anon{font-style:italic;color:var(--muted)}
+/* Voter name, then an optional ballot link that never gets cut off */
+.tracker .vcell{display:flex;align-items:baseline;gap:6px;min-width:0}
+.tracker .vcell .vn{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tracker .vcell .bl{flex:none;font-style:italic;font-weight:400;font-size:11px;color:var(--border);text-decoration:none}
+.tracker .vcell .bl:hover{text-decoration:underline;color:var(--text)}
 .tracker tr.voter:hover td:not(.gain):not(.lose):not(.stick){background:rgba(255,255,255,.04)}
 .tracker tr.voter:hover td.stick{background:#002052}
 .tracker tr.voter:hover td.stick.ft{background:#0e5d73}
 @media (max-width:600px){
  .tracker .stick{width:120px;min-width:120px;max-width:120px;font-size:12px;padding:0 6px}
  .tracker td.c{width:64px;min-width:64px;height:24px}
+ .tracker .vcell .bl-x{display:none} /* just "ballot" on phones, so names fit */
 }
