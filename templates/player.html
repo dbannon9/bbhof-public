@@ -1,6 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ name }} · {{ site_title }}{% endblock %}
 {% block content %}
+<div class="search-bar player-search">
+  <label class="picker grow">Search all players
+    <input id="q" type="search" placeholder="Type a player's name" autocomplete="off"
+           role="combobox" aria-expanded="false" aria-controls="suggest">
+  </label>
+  <ul id="suggest" class="suggest" role="listbox" hidden></ul>
+</div>
 <div class="page-head">
   <h1>{{ name }}</h1>
   <a class="back" href="{{ root }}players/">All players</a>
@@ -13,9 +20,11 @@
       <tbody>
       {% for h in history %}
         <tr>
-          <td><a href="{{ root }}tracker/{{ h.year }}/">{{ h.year }}</a></td>
+          <td><a class="plink" href="{{ root }}tracker/{{ h.year }}/">{{ h.year }}</a></td>
           <td class="num">{{ h.vote_count }}</td>
-          <td class="num">{% if h.percentage == h.percentage %}{{ '%.1f' % h.percentage }}%{% endif %}</td>
+          {% if h.percentage == h.percentage %}
+          <td class="num fill" style="--pct:{{ '%.1f' % h.percentage }}%">{{ '%.1f' % h.percentage }}%</td>
+          {% else %}<td class="num"></td>{% endif %}
         </tr>
       {% endfor %}
       </tbody>
@@ -23,4 +32,6 @@
   </section>
   <section class="chart">{{ chart | safe }}</section>
 </div>
+<script src="{{ root }}static/players.js"></script>
+<script src="{{ root }}static/player-search.js"></script>
 {% endblock %}

@@ -14,9 +14,9 @@
       <tbody>
       {% for p in s.players %}
         <tr>
-          <td><a href="{{ root }}players/{{ slugs[p.player_id] }}/">{{ p.player_name }}</a></td>
+          <td><a class="plink" href="{{ root }}players/{{ slugs[p.player_id] }}/">{{ p.player_name }}</a></td>
           <td class="num">{{ p.vote_count }}</td>
-          <td class="num">{{ '%.1f' % p.percentage }}%</td>
+          <td class="num fill" style="--pct:{{ '%.1f' % p.percentage }}%">{{ '%.1f' % p.percentage }}%</td>
         </tr>
       {% endfor %}
       </tbody>
