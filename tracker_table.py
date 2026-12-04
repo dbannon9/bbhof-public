@@ -8,6 +8,7 @@ site's page template wraps, instead of a whole page for an iframe.
 from __future__ import annotations
 
 import html
+import unicodedata
 
 import pandas as pd
 
@@ -41,19 +42,25 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
          "include_change_color", "include_in_change_total"],
     ].merge(ballots[["ballot_id", "is_anonymous"]], on="ballot_id", how="left")
 
-    # SQL_VOTERS
-    this_year = ballots.loc[ballots["year"] == year, ["voter_id", "is_anonymous"]]
+    # SQL_VOTERS (plus each ballot's link), sorted by last name
+    this_year = ballots.loc[ballots["year"] == year, ["voter_id", "is_anonymous", "link_to_ballot"]]
     anon = (
         this_year.assign(is_anonymous=this_year["is_anonymous"].fillna(False).astype(bool))
         .groupby("voter_id", as_index=False)["is_anonymous"].any()
         .rename(columns={"is_anonymous": "voter_is_anonymous"})
     )
     year_voters = (
-        voters[["voter_id", "voter_name"]]
+        voters[["voter_id", "voter_name", "voter_first", "voter_last"]]
         .merge(anon, on="voter_id", how="inner")
+        .merge(this_year[["voter_id", "link_to_ballot"]].drop_duplicates("voter_id"),
+               on="voter_id", how="left")
         .rename(columns={"voter_name": "name"})
-        .sort_values("name", kind="stable")
     )
+    year_voters["sort_key"] = [
+        tuple(_sort_text(x) for x in (r.voter_last, r.voter_first, r.name))
+        for r in year_voters.itertuples(index=False)
+    ]
+    year_voters = year_voters.sort_values("sort_key", kind="stable").drop(columns="sort_key")
 
     # SQL_EARLIER_VOTERS
     this_year_ids = set(this_year["voter_id"])
@@ -67,7 +74,22 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
     }
 
 
-#%% Model (unchanged from app/tracker_table.py)
+def _sort_text(x) -> str:
+    """'Ñúñez' -> 'nunez', blank for missing, so names sort alphabetically."""
+    if x is None or (not isinstance(x, str) and pd.isna(x)):
+        return ""
+    return unicodedata.normalize("NFKD", str(x)).encode("ascii", "ignore").decode().lower().strip()
+
+
+def _ballot_link(x) -> str:
+    """The voter's ballot link, only if it is a web address."""
+    if x is None or (not isinstance(x, str) and pd.isna(x)):
+        return ""
+    x = str(x).strip()
+    return x if x.lower().startswith(("https://", "http://")) else ""
+
+
+#%% Model (from app/tracker_table.py, plus ballot links)
 # --------------------------------------------------------------------------
 def _b(x) -> bool:
     """NULL-safe bool."""
@@ -157,6 +179,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
             {
                 "label": label,
                 "anon": is_anon,
+                # Never link an anonymous ballot: the link could reveal the voter
+                "link": "" if is_anon else _ballot_link(getattr(v, "link_to_ballot", None)),
                 "first_time": vid not in earlier,
                 "cells": cells,
             }
@@ -242,9 +266,13 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
         tds = "".join(
             f'<td class="c {c["state"]}">{"x" if c["selected"] else ""}</td>' for c in r["cells"]
         )
+        name = f'<span class="vn">{esc(r["label"])}</span>'
+        if r.get("link"):
+            name += (f'<a class="bl" href="{esc(r["link"])}" target="_blank" '
+                     f'rel="noopener noreferrer"><span class="bl-x">link to </span>ballot</a>')
         body.append(
             f'<tr class="voter"><td class="stick {classes}" title="{esc(r["label"])}">'
-            f'{esc(r["label"])}</td>{tds}</tr>'
+            f'<div class="vcell">{name}</div></td>{tds}</tr>'
         )
 
     return (
