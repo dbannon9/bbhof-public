@@ -69,13 +69,13 @@ def load_tables() -> dict[str, pd.DataFrame]:
         with engine.connect() as conn:
             tables = {
                 name: pd.read_sql_table(name, conn)
-                for name in ("players", "voters", "ballots", "bbwaa_ballots")
+                for name in ("players", "voters", "ballots", "votes", "bbwaa_ballots")
             }
         engine.dispose()
     except Exception as e:  # show the cause without echoing the URL or password
         fail(f"Could not read from the database: {type(e).__name__}: "
              f"{str(e).splitlines()[0][:300]}")
-    for name in ("ballots", "bbwaa_ballots"):
+    for name in ("ballots", "votes", "bbwaa_ballots"):
         tables[name]["year"] = tables[name]["year"].astype(int)
     return tables
 
@@ -134,7 +134,7 @@ def main() -> None:
     latest = years[0]
     players = tables["players"]
     slugs = player_slugs(players)
-    totals = total_ballots_by_year(tables["ballots"])
+    totals = total_ballots_by_year(tables["ballots"])  # one row per voter per year
 
     env = Environment(loader=FileSystemLoader(HERE / "templates"),
                       autoescape=select_autoescape(["html"]))

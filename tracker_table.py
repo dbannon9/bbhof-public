@@ -21,7 +21,7 @@ FINAL_YEAR_OFFSET = 10
 
 def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.DataFrame]:
     players, voters = tables["players"], tables["voters"]
-    ballots, bbwaa = tables["ballots"], tables["bbwaa_ballots"]
+    ballots, votes, bbwaa = tables["ballots"], tables["votes"], tables["bbwaa_ballots"]
 
     # SQL_PLAYERS
     on_ballot = bbwaa.loc[bbwaa["year"] == year, ["player_id"]]
@@ -34,12 +34,12 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
         .drop_duplicates(subset="player_id")
     )
 
-    # SQL_BALLOTS
-    year_ballots = ballots.loc[
-        ballots["year"].isin([year, year - 1]),
-        ["voter_id", "player_id", "year", "is_player_selected",
-         "is_anonymous", "include_change_color", "include_in_change_total"],
-    ]
+    # SQL_BALLOTS: vote rows, with is_anonymous from their ballot
+    year_ballots = votes.loc[
+        votes["year"].isin([year, year - 1]),
+        ["ballot_id", "voter_id", "player_id", "year", "is_player_selected",
+         "include_change_color", "include_in_change_total"],
+    ].merge(ballots[["ballot_id", "is_anonymous"]], on="ballot_id", how="left")
 
     # SQL_VOTERS
     this_year = ballots.loc[ballots["year"] == year, ["voter_id", "is_anonymous"]]

@@ -8,8 +8,8 @@ from __future__ import annotations
 import pandas as pd
 
 
-def selected(ballots: pd.DataFrame) -> pd.Series:
-    return ballots["is_player_selected"].fillna(False).astype(bool)
+def selected(votes: pd.DataFrame) -> pd.Series:
+    return votes["is_player_selected"].fillna(False).astype(bool)
 
 
 #%% Summary (app/pages/dashboard.py, one page per year)
@@ -21,8 +21,8 @@ def year_summary(tables: dict[str, pd.DataFrame], year: int) -> dict:
     "2026" heading; here everything is limited to the given year.
     """
     players, bbwaa = tables["players"], tables["bbwaa_ballots"]
-    ballots = tables["ballots"]
-    yb = ballots.loc[ballots["year"] == year].copy()
+    votes_all = tables["votes"]  # one row per voter per player per year
+    yb = votes_all.loc[votes_all["year"] == year].copy()
     yb["sel"] = selected(yb)
 
     total_ballots = yb["voter_id"].nunique()
@@ -63,10 +63,10 @@ def total_ballots_by_year(ballots: pd.DataFrame) -> pd.DataFrame:
 
 
 def player_history(tables: dict[str, pd.DataFrame], player_id, totals: pd.DataFrame) -> pd.DataFrame:
-    ballots, bbwaa = tables["ballots"], tables["bbwaa_ballots"]
+    votes_all, bbwaa = tables["votes"], tables["bbwaa_ballots"]
 
     years = bbwaa.loc[bbwaa["player_id"] == player_id, ["year"]].drop_duplicates()
-    pb = ballots.loc[(ballots["player_id"] == player_id)]
+    pb = votes_all.loc[(votes_all["player_id"] == player_id)]
     votes = pb.loc[selected(pb)].groupby("year").size().reset_index(name="vote_count")
 
     h = years.merge(votes, on="year", how="left").merge(totals, on="year", how="left")
