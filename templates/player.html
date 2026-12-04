@@ -32,6 +32,6 @@
   </section>
   <section class="chart">{{ chart | safe }}</section>
 </div>
-<script src="{{ root }}static/players.js"></script>
-<script src="{{ root }}static/player-search.js"></script>
+<script src="{{ root }}static/players.js?v={{ v }}"></script>
+<script src="{{ root }}static/player-search.js?v={{ v }}"></script>
 {% endblock %}

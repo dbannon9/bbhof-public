@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import sys
+import time
 import tomllib
 import unicodedata
 from pathlib import Path
@@ -138,7 +139,9 @@ def main() -> None:
 
     env = Environment(loader=FileSystemLoader(HERE / "templates"),
                       autoescape=select_autoescape(["html"]))
-    env.globals.update(site_title=SITE_TITLE, years=years, latest=latest)
+    # Changes on every build, so browsers fetch new CSS/JS instead of a cached copy
+    env.globals.update(site_title=SITE_TITLE, years=years, latest=latest,
+                       v=time.strftime("%Y%m%d%H%M%S", time.gmtime()))
 
     if OUT.exists():
         shutil.rmtree(OUT)
