@@ -42,26 +42,38 @@ BG, GRID, ACCENT = "#000e29", "#949caa", "#ba0c2f"
 
 #%% Data
 # --------------------------------------------------------------------------
+def fail(message: str) -> None:
+    """Stop the build. On GitHub Actions the message also shows on the run's summary page."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::error title=Site build failed::{message}")
+    sys.exit(message)
+
+
 def database_url() -> str:
     url = os.environ.get("DATABASE_URL")
     if not url and LOCAL_SECRETS.exists():
         with LOCAL_SECRETS.open("rb") as f:
             url = tomllib.load(f)["connections"]["neon"]["url"]
     if not url:
-        sys.exit("Set DATABASE_URL (or keep app/.streamlit/secrets.toml next to this folder).")
+        fail("DATABASE_URL is not set. On GitHub add it under Settings > Secrets and "
+             "variables > Actions; locally keep app/.streamlit/secrets.toml next to this folder.")
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
     return url
 
 
 def load_tables() -> dict[str, pd.DataFrame]:
-    engine = create_engine(database_url())
-    with engine.connect() as conn:
-        tables = {
-            name: pd.read_sql_table(name, conn)
-            for name in ("players", "voters", "ballots", "bbwaa_ballots")
-        }
-    engine.dispose()
+    try:
+        engine = create_engine(database_url())
+        with engine.connect() as conn:
+            tables = {
+                name: pd.read_sql_table(name, conn)
+                for name in ("players", "voters", "ballots", "bbwaa_ballots")
+            }
+        engine.dispose()
+    except Exception as e:  # show the cause without echoing the URL or password
+        fail(f"Could not read from the database: {type(e).__name__}: "
+             f"{str(e).splitlines()[0][:300]}")
     for name in ("ballots", "bbwaa_ballots"):
         tables[name]["year"] = tables[name]["year"].astype(int)
     return tables

@@ -1,37 +1,48 @@
 {% extends "base.html" %}
 {% block title %}Players · {{ site_title }}{% endblock %}
 {% block content %}
-<div class="page-head">
-  <h1>Players</h1>
+<h1>Players</h1>
+<div class="search-bar">
+  <label class="picker grow">Search all players
+    <input id="q" type="search" placeholder="Type a player's name" autocomplete="off" autofocus>
+  </label>
   <label class="picker">Ballot Year
     <select id="year">
       <option value="">All Years</option>
       {% for y in years %}<option value="{{ y }}" {% if y == latest %}selected{% endif %}>{{ y }}</option>{% endfor %}
     </select>
   </label>
-  <label class="picker">Search
-    <input id="q" type="search" placeholder="Player name">
-  </label>
 </div>
+<p class="result-count" id="count"></p>
 <ul class="player-list" id="list">
   {% for p in players %}
-  <li data-years="{{ p.years | join(' ') }}"><a href="{{ p.slug }}/">{{ p.name }}</a></li>
+  <li data-years="{{ p.years | join(' ') }}"><a href="{{ p.slug }}/">
+    <span class="name">{{ p.name }}</span>
+    <span class="span">{% if p.years | length > 1 %}{{ p.years | min }}–{{ p.years | max }}{% else %}{{ p.years[0] }}{% endif %}</span>
+  </a></li>
   {% endfor %}
 </ul>
-<p class="note" id="empty" hidden>No players match.</p>
 <script>
   const year = document.getElementById('year'), q = document.getElementById('q');
-  const items = [...document.querySelectorAll('#list li')], empty = document.getElementById('empty');
+  const items = [...document.querySelectorAll('#list li')], count = document.getElementById('count');
+  const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const names = items.map(li => plain(li.querySelector('.name').textContent));
+  // Typing searches every year; pick a year afterwards to narrow it down.
+  q.addEventListener('input', () => { if (q.value.trim() && year.value === '{{ latest }}' && !year.dataset.touched) year.value = ''; filter(); });
+  year.addEventListener('change', () => { year.dataset.touched = '1'; filter(); });
+  q.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const first = items.find(li => !li.hidden); if (first) location.href = first.querySelector('a').href; }
+  });
   function filter() {
-    const y = year.value, text = q.value.trim().toLowerCase();
+    const y = year.value, text = plain(q.value.trim());
     let shown = 0;
-    for (const li of items) {
-      const ok = (!y || li.dataset.years.split(' ').includes(y)) &&
-                 (!text || li.textContent.toLowerCase().includes(text));
+    items.forEach((li, i) => {
+      const ok = (!y || li.dataset.years.split(' ').includes(y)) && (!text || names[i].includes(text));
       li.hidden = !ok; shown += ok;
-    }
-    empty.hidden = shown > 0;
+    });
+    count.textContent = shown === 0 ? 'No players match.'
+      : `${shown} player${shown === 1 ? '' : 's'}` + (y ? ` on the ${y} ballot` : '') + (text ? ' matching your search' : '');
   }
-  year.addEventListener('change', filter); q.addEventListener('input', filter); filter();
+  filter();
 </script>
 {% endblock %}
