@@ -1,0 +1,172 @@
+"""Build the static BBHOF site into _site/.
+
+Reads every table from Neon once, then writes:
+  index.html                   latest year's tracker
+  tracker/<year>/index.html    tracker grid for each ballot year
+  summary/<year>/index.html    vote totals and ballot sizes for each year
+  players/index.html           all players, filterable by year
+  players/<slug>/index.html    one player's voting history and chart
+
+Database URL: the DATABASE_URL environment variable (set as a GitHub Actions
+secret). When it isn't set, it falls back to the Streamlit app's
+app/.streamlit/secrets.toml next to this folder, for local builds.
+
+    python build_site.py            # build into _site/
+    python -m http.server -d _site  # preview at http://localhost:8000
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import sys
+import tomllib
+import unicodedata
+from pathlib import Path
+
+import pandas as pd
+import plotly.graph_objects as go
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from sqlalchemy import create_engine
+
+from pages_data import player_history, total_ballots_by_year, year_summary
+from tracker_table import build_model, render_table, tracker_data
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "_site"
+LOCAL_SECRETS = HERE.parent / "app" / ".streamlit" / "secrets.toml"
+
+SITE_TITLE = "Baseball Hall of Fame Tracker"
+BG, GRID, ACCENT = "#000e29", "#949caa", "#ba0c2f"
+
+
+#%% Data
+# --------------------------------------------------------------------------
+def database_url() -> str:
+    url = os.environ.get("DATABASE_URL")
+    if not url and LOCAL_SECRETS.exists():
+        with LOCAL_SECRETS.open("rb") as f:
+            url = tomllib.load(f)["connections"]["neon"]["url"]
+    if not url:
+        sys.exit("Set DATABASE_URL (or keep app/.streamlit/secrets.toml next to this folder).")
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    return url
+
+
+def load_tables() -> dict[str, pd.DataFrame]:
+    engine = create_engine(database_url())
+    with engine.connect() as conn:
+        tables = {
+            name: pd.read_sql_table(name, conn)
+            for name in ("players", "voters", "ballots", "bbwaa_ballots")
+        }
+    engine.dispose()
+    for name in ("ballots", "bbwaa_ballots"):
+        tables[name]["year"] = tables[name]["year"].astype(int)
+    return tables
+
+
+#%% Helpers
+# --------------------------------------------------------------------------
+def plain(name: str) -> str:
+    """'Álex Rodríguez' -> 'alex rodriguez', for URLs and sorting."""
+    return unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+
+
+def slugify(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", plain(name)).strip("-") or "player"
+
+
+def player_slugs(players: pd.DataFrame) -> dict:
+    """player_id -> url slug, unique even when two players share a name."""
+    slugs, seen = {}, set()
+    for p in players.sort_values("player_id").itertuples(index=False):
+        s = slugify(str(p.player_name))
+        if s in seen:
+            s = f"{s}-{p.player_id}"
+        seen.add(s)
+        slugs[p.player_id] = s
+    return slugs
+
+
+def history_chart(history: pd.DataFrame) -> str:
+    data = history.sort_values("year")
+    fig = go.Figure(
+        go.Scatter(
+            x=data["year"], y=data["percentage"], mode="lines+markers",
+            line=dict(color=ACCENT), marker=dict(size=8),
+            hovertemplate="%{x}: %{y:.1f}%<extra></extra>",
+        )
+    )
+    fig.add_hline(y=75, line=dict(color=ACCENT, dash="dash"),
+                  annotation_text="75% to be elected", annotation_font_color="white")
+    axis = dict(color="white", gridcolor="rgba(148,156,170,.25)", linecolor=GRID, zeroline=False)
+    fig.update_layout(
+        paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color="white"),
+        margin=dict(l=60, r=20, t=20, b=50), height=380,
+        xaxis=dict(axis, title="Year", dtick=1,
+                   range=[data["year"].min() - 1, data["year"].max() + 1]),
+        yaxis=dict(axis, title="Percentage of Ballots", range=[0, 100], dtick=25, ticksuffix="%"),
+    )
+    return fig.to_html(full_html=False, include_plotlyjs="cdn",
+                       config={"displayModeBar": False, "responsive": True})
+
+
+#%% Build
+# --------------------------------------------------------------------------
+def main() -> None:
+    tables = load_tables()
+    years = sorted(tables["bbwaa_ballots"]["year"].unique().tolist(), reverse=True)
+    latest = years[0]
+    players = tables["players"]
+    slugs = player_slugs(players)
+    totals = total_ballots_by_year(tables["ballots"])
+
+    env = Environment(loader=FileSystemLoader(HERE / "templates"),
+                      autoescape=select_autoescape(["html"]))
+    env.globals.update(site_title=SITE_TITLE, years=years, latest=latest)
+
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    OUT.mkdir()
+    shutil.copytree(HERE / "static", OUT / "static")
+    (OUT / ".nojekyll").write_text("")
+
+    def write(rel: str, template: str, **ctx) -> None:
+        path = OUT / rel / "index.html" if rel else OUT / "index.html"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        root = "../" * (rel.count("/") + 1) if rel else ""
+        path.write_text(env.get_template(template).render(root=root, **ctx), encoding="utf-8")
+
+    # Tracker and summary, one page per year
+    for year in years:
+        model = build_model(tracker_data(tables, year), year)
+        for rel in ([f"tracker/{year}", ""] if year == latest else [f"tracker/{year}"]):
+            root = "../" * (rel.count("/") + 1) if rel else ""
+            links = {pid: f"{root}players/{s}/" for pid, s in slugs.items()}
+            write(rel, "tracker.html", page="tracker", year=year,
+                  table=render_table(model, links))
+        write(f"summary/{year}", "summary.html", page="summary", year=year,
+              s=year_summary(tables, year), slugs=slugs)
+
+    # Players
+    on_ballot = tables["bbwaa_ballots"].groupby("player_id")["year"].apply(
+        lambda y: sorted(set(y), reverse=True))
+    index_rows = []
+    for p in players.sort_values("player_name", key=lambda s: s.map(plain)).itertuples(index=False):
+        if p.player_id not in on_ballot.index:
+            continue
+        history = player_history(tables, p.player_id, totals)
+        write(f"players/{slugs[p.player_id]}", "player.html", page="players",
+              name=p.player_name, history=history.to_dict("records"),
+              chart=history_chart(history))
+        index_rows.append({"name": p.player_name, "slug": slugs[p.player_id],
+                           "years": on_ballot[p.player_id]})
+    write("players", "players_index.html", page="players", players=index_rows)
+
+    print(f"Built {len(years)} years and {len(index_rows)} players into {OUT}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}{{ site_title }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="{{ root }}static/style.css">
+</head>
+<body class="page-{{ page }}">
+  <header class="site-header">
+    <a class="brand" href="{{ root }}">{{ site_title }}</a>
+    <nav>
+      <a href="{{ root }}tracker/{{ latest }}/" {% if page == 'tracker' %}class="on"{% endif %}>Tracker</a>
+      <a href="{{ root }}summary/{{ latest }}/" {% if page == 'summary' %}class="on"{% endif %}>Summary</a>
+      <a href="{{ root }}players/" {% if page == 'players' %}class="on"{% endif %}>Players</a>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

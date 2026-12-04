@@ -1,0 +1,5 @@
+<label class="picker">Year
+  <select onchange="location.href='{{ root }}{{ section }}/' + this.value + '/'">
+    {% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+  </select>
+</label>
