@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} · {{ site_title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ name }}</h1>
+  <a class="back" href="{{ root }}players/">All players</a>
+</div>
+<h2>Voting History</h2>
+<div class="cols">
+  <section>
+    <table class="data">
+      <thead><tr><th>Year</th><th class="num">Total Votes</th><th class="num">Percentage of Ballots</th></tr></thead>
+      <tbody>
+      {% for h in history %}
+        <tr>
+          <td><a href="{{ root }}tracker/{{ h.year }}/">{{ h.year }}</a></td>
+          <td class="num">{{ h.vote_count }}</td>
+          <td class="num">{% if h.percentage == h.percentage %}{{ '%.1f' % h.percentage }}%{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="chart">{{ chart | safe }}</section>
+</div>
+{% endblock %}

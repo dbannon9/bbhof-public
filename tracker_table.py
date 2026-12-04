@@ -1,0 +1,253 @@
+"""Tracker grid for the static site.
+
+A Streamlit-free copy of app/tracker_table.py. The model (build_model) is the
+same; the data comes from tables already loaded into memory instead of
+per-year SQL queries, and render_table() returns an HTML fragment that the
+site's page template wraps, instead of a whole page for an iframe.
+"""
+from __future__ import annotations
+
+import html
+
+import pandas as pd
+
+FINAL_YEAR_OFFSET = 10
+
+
+#%% Data
+# --------------------------------------------------------------------------
+# Same rows the Streamlit version gets from SQL_PLAYERS, SQL_BALLOTS,
+# SQL_VOTERS and SQL_EARLIER_VOTERS, built from the full tables.
+
+def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.DataFrame]:
+    players, voters = tables["players"], tables["voters"]
+    ballots, bbwaa = tables["ballots"], tables["bbwaa_ballots"]
+
+    # SQL_PLAYERS
+    on_ballot = bbwaa.loc[bbwaa["year"] == year, ["player_id"]]
+    year_players = (
+        on_ballot.merge(
+            players[["player_id", "player_name", "first_year_on_ballot"]],
+            on="player_id", how="left",
+        )
+        .rename(columns={"player_name": "name"})
+        .drop_duplicates(subset="player_id")
+    )
+
+    # SQL_BALLOTS
+    year_ballots = ballots.loc[
+        ballots["year"].isin([year, year - 1]),
+        ["voter_id", "player_id", "year", "is_player_selected",
+         "is_anonymous", "include_change_color", "include_in_change_total"],
+    ]
+
+    # SQL_VOTERS
+    this_year = ballots.loc[ballots["year"] == year, ["voter_id", "is_anonymous"]]
+    anon = (
+        this_year.assign(is_anonymous=this_year["is_anonymous"].fillna(False).astype(bool))
+        .groupby("voter_id", as_index=False)["is_anonymous"].any()
+        .rename(columns={"is_anonymous": "voter_is_anonymous"})
+    )
+    year_voters = (
+        voters[["voter_id", "voter_name"]]
+        .merge(anon, on="voter_id", how="inner")
+        .rename(columns={"voter_name": "name"})
+        .sort_values("name", kind="stable")
+    )
+
+    # SQL_EARLIER_VOTERS
+    this_year_ids = set(this_year["voter_id"])
+    earlier = ballots.loc[(ballots["year"] < year) & ballots["voter_id"].isin(this_year_ids), ["voter_id"]]
+
+    return {
+        "players": year_players,
+        "ballots": year_ballots,
+        "voters": year_voters,
+        "earlier_voters": earlier.drop_duplicates(),
+    }
+
+
+#%% Model (unchanged from app/tracker_table.py)
+# --------------------------------------------------------------------------
+def _b(x) -> bool:
+    """NULL-safe bool."""
+    if x is None or pd.isna(x):
+        return False
+    return bool(x)
+
+
+def _ordinal(n: int) -> str:
+    if 10 <= n % 100 <= 20:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
+    players = data["players"]
+    ballots = data["ballots"]
+    voters = data["voters"]
+    earlier = set(data["earlier_voters"]["voter_id"])
+
+    cur, prev = {}, {}
+    color_ok, total_ok, anon_ballot_voters = {}, {}, set()
+    for r in ballots.itertuples(index=False):
+        key = (r.voter_id, r.player_id)
+        if r.year == year:
+            cur[key] = _b(r.is_player_selected)
+            color_ok[key] = _b(r.include_change_color)
+            total_ok[key] = _b(r.include_in_change_total)
+            if _b(r.is_anonymous):
+                anon_ballot_voters.add(r.voter_id)
+        else:
+            prev[key] = _b(r.is_player_selected)
+
+    plist = []
+    for p in players.itertuples(index=False):
+        first = int(p.first_year_on_ballot) if pd.notna(p.first_year_on_ballot) else year
+        plist.append(
+            {
+                "id": p.player_id,
+                "name": str(p.name),
+                "is_new": first == year,
+                "is_last": year >= first + FINAL_YEAR_OFFSET,
+                "ordinal": _ordinal(year - first + 1),
+            }
+        )
+
+    rows, anon_n = [], 0
+    gained = {p["id"]: 0 for p in plist}
+    lost = {p["id"]: 0 for p in plist}
+    votes = {p["id"]: 0 for p in plist}
+    on_ballot = {p["id"]: 0 for p in plist}
+
+    for v in voters.itertuples(index=False):
+        vid = v.voter_id
+        is_anon = _b(v.voter_is_anonymous) or vid in anon_ballot_voters
+        if is_anon:
+            anon_n += 1
+            label = f"Anonymous {anon_n}"
+        else:
+            label = str(v.name)
+
+        cells = []
+        for p in plist:
+            pid = p["id"]
+            key = (vid, pid)
+            sel = cur.get(key)
+            if sel is not None:
+                on_ballot[pid] += 1
+                votes[pid] += int(sel)
+
+            state = ""
+            if sel is not None and key in prev and not p["is_new"]:
+                if (not prev[key]) and sel:
+                    state = "gain"
+                elif prev[key] and (not sel):
+                    state = "lose"
+            if state:
+                if total_ok.get(key):
+                    (gained if state == "gain" else lost)[pid] += 1
+                if not color_ok.get(key):
+                    state = ""
+            cells.append({"selected": bool(sel), "state": state})
+
+        rows.append(
+            {
+                "label": label,
+                "anon": is_anon,
+                "first_time": vid not in earlier,
+                "cells": cells,
+            }
+        )
+
+    stats = []
+    for p in plist:
+        pid = p["id"]
+        pct = votes[pid] / on_ballot[pid] * 100 if on_ballot[pid] else 0.0
+        stats.append(
+            {
+                "votes": votes[pid],
+                "pct": pct,
+                "gained": gained[pid],
+                "lost": lost[pid],
+                "net": gained[pid] - lost[pid],
+            }
+        )
+    return {"year": year, "players": plist, "stats": stats, "rows": rows}
+
+
+#%% HTML fragment (same markup as app/tracker_table.py; CSS lives in static/style.css)
+# --------------------------------------------------------------------------
+LEGEND = (
+    '<div class="legend">'
+    '<span><i style="background:var(--gain)"></i>Gained vote</span>'
+    '<span><i style="background:var(--lose)"></i>Lost vote</span>'
+    '<span><i style="background:var(--new-bg);box-shadow:inset 0 -3px var(--new)"></i>First-time voter / first year on ballot</span>'
+    '<span><i style="background:var(--final-bg);box-shadow:inset 0 -3px var(--lose)"></i>Final year on ballot</span>'
+    "</div>"
+)
+
+
+def render_table(m: dict, player_links: dict | None = None) -> str:
+    """Legend + scrolling tracker table. player_links maps player_id -> href."""
+    esc = html.escape
+    player_links = player_links or {}
+    players, stats, rows = m["players"], m["stats"], m["rows"]
+    n = len(players)
+
+    head = [f'<th class="stick">{m["year"]} ballots</th>']
+    for p in players:
+        cls = " ".join(c for c, on in (("new", p["is_new"]), ("last", p["is_last"])) if on)
+        name = esc(p["name"])
+        href = player_links.get(p["id"])
+        if href:
+            name = f'<a href="{esc(href)}">{name}</a>'
+        head.append(
+            f'<th class="{cls}"><span class="ln">{name}</span>'
+            f'<span class="yr">{p["ordinal"]}</span></th>'
+        )
+
+    def stat_row(label, fn, cls=""):
+        tds = "".join(fn(s) for s in stats)
+        return f'<tr class="stat {cls}"><td class="stick">{label}</td>{tds}</tr>'
+
+    def net_cell(s):
+        if not (s["gained"] or s["lost"]):
+            return '<td class="c"></td>'
+        n = s["net"]
+        cls = "net-pos" if n > 0 else "net-neg" if n < 0 else ""
+        return f'<td class="c {cls}">{n:+d}</td>' if n else '<td class="c">0</td>'
+
+    body = [
+        stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
+        stat_row(
+            "% of public ballots",
+            lambda s: (
+                f'<td class="c pct" style="background-image:linear-gradient(to top,'
+                f'var(--bar) {s["pct"]:.1f}%,transparent {s["pct"]:.1f}%)">'
+                f'{s["pct"]:.1f}%</td>'
+            ),
+        ),
+        stat_row("Gained votes", lambda s: f'<td class="c">{s["gained"] or ""}</td>'),
+        stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"] or ""}</td>'),
+        stat_row("Net +/-", net_cell),
+        f'<tr class="band"><td class="stick">Ballots ({len(rows)})</td>'
+        f'<td colspan="{n}"></td></tr>',
+    ]
+
+    for r in rows:
+        classes = " ".join(c for c, on in (("ft", r["first_time"]), ("anon", r["anon"])) if on)
+        tds = "".join(
+            f'<td class="c {c["state"]}">{"x" if c["selected"] else ""}</td>' for c in r["cells"]
+        )
+        body.append(
+            f'<tr class="voter"><td class="stick {classes}" title="{esc(r["label"])}">'
+            f'{esc(r["label"])}</td>{tds}</tr>'
+        )
+
+    return (
+        f"{LEGEND}<div class='wrap'><table class='tracker'><thead><tr>{''.join(head)}</tr></thead>"
+        f"<tbody>{''.join(body)}</tbody></table></div>"
+    )
