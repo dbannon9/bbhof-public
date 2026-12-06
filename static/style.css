@@ -112,7 +112,7 @@ vertical-align:bottom;font-weight:400}
 .tracker tr.band td{background:var(--panel);height:22px;color:var(--muted);font-size:12px}
 .tracker tr.band td.stick{background:var(--panel);color:var(--text);font-weight:600;font-size:12px}
 .tracker tr.voter td.stick{font-weight:600;font-size:12px}
-.tracker tr.voter td.stick.ft{background:var(--new-bg);color:var(--text)}
+.tracker tr.voter td.stick.ft{background:var(--new-bg);color:var(--text);box-shadow:inset 0 -3px var(--new)}
 .tracker tr.voter td.stick.anon{font-style:italic;color:var(--muted)}
 /* Voter name, then an optional ballot link that never gets cut off */
 .tracker .vcell{display:flex;align-items:baseline;gap:6px;min-width:0}
