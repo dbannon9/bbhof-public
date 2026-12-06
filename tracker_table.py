@@ -246,8 +246,6 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
         return f'<tr class="stat {cls}"><td class="stick">{label}</td>{tds}</tr>'
 
     def net_cell(s):
-        if not (s["gained"] or s["lost"]):
-            return '<td class="c"></td>'
         n = s["net"]
         cls = "net-pos" if n > 0 else "net-neg" if n < 0 else ""
         return f'<td class="c {cls}">{n:+d}</td>' if n else '<td class="c">0</td>'
@@ -262,8 +260,8 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
             ),
         ),
         stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
-        stat_row("Gained votes", lambda s: f'<td class="c">{s["gained"] or ""}</td>'),
-        stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"] or ""}</td>'),
+        stat_row("Gained votes", lambda s: f'<td class="c">{s["gained"]}</td>'),
+        stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"]}</td>'),
         stat_row("Net +/-", net_cell),
         f'<tr class="band"><td class="stick">Ballots ({len(rows)})</td>'
         f'<td colspan="{n}"></td></tr>',
