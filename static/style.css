@@ -1,8 +1,8 @@
 /* Colors match the Streamlit theme in app/.streamlit/config.toml */
 :root{--bg:#000e29;--panel:#00163d;--accent:#ba0c2f;--border:#949caa;
 --stat-bg:#5f4d12;--line:rgba(148,156,170,.22);--text:#e8eefb;--muted:#8ea3c7;
---new:#2dd4bf;--gain:#4ade80;--lose:#f87171;--bar:rgba(96,165,250,.38);
---new-bg:#0b4a5c;--final-bg:#5c1426}
+--new:#2dd4bf;--gain:#4ade80;--lose:#ba0c2f;--lose-text:#f87171;--bar:rgba(96,165,250,.38);
+--new-bg:#0b4a5c;--final-bg:#ba0c2f;--final-line:#5c0718}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
 font:14px 'IBM Plex Sans Condensed','Arial Narrow',system-ui,sans-serif}
@@ -100,14 +100,15 @@ vertical-align:bottom;font-weight:400}
 .tracker th .yr{display:block;color:var(--muted);font-size:11px;margin-top:3px}
 .tracker th.new{background:var(--new-bg);box-shadow:inset 0 -3px var(--new)}
 .tracker th.new .yr{color:var(--new);font-weight:600}
-.tracker th.last{background:var(--final-bg);box-shadow:inset 0 -3px var(--lose)}
-.tracker th.last .yr{color:var(--lose);font-weight:600}
+.tracker th.last{background:var(--final-bg);box-shadow:inset 0 -3px var(--final-line)}
+.tracker th.last .yr{color:#fff;font-weight:600}
+.tracker th.last .ln a{color:#fff}
 .tracker tr.stat td.stick{background:var(--stat-bg);color:var(--text);font-weight:600;font-size:12px}
 .tracker tr.stat td.c{font-weight:600}
 .tracker td.gain{background:var(--gain);color:#052e16;font-weight:700}
-.tracker td.lose{background:var(--lose);color:#450a0a;font-weight:700}
+.tracker td.lose{background:var(--lose);color:#fff;font-weight:700}
 .tracker td.net-pos{color:var(--gain)}
-.tracker td.net-neg{color:var(--lose)}
+.tracker td.net-neg{color:var(--lose-text)}
 .tracker td.pct{background-repeat:no-repeat}
 .tracker tr.band td{background:var(--panel);height:22px;color:var(--muted);font-size:12px}
 .tracker tr.band td.stick{background:var(--panel);color:var(--text);font-weight:600;font-size:12px}

@@ -12,7 +12,15 @@ import unicodedata
 
 import pandas as pd
 
-FINAL_YEAR_OFFSET = 10
+MAX_YEARS = 10           # since 2015
+MAX_YEARS_OLD_RULE = 15  # before 2015, and for players grandfathered in 2015
+
+
+def _max_years(year: int, first_year: int) -> int:
+    """Same rule as the admin panel: players whose first ballot was 2005 or earlier kept the 15-year limit."""
+    if year < 2015 or first_year <= 2005:
+        return MAX_YEARS_OLD_RULE
+    return MAX_YEARS
 
 
 #%% Data
@@ -133,7 +141,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 "id": p.player_id,
                 "name": str(p.name),
                 "is_new": first == year,
-                "is_last": year >= first + FINAL_YEAR_OFFSET,
+                "is_last": year - first + 1 >= _max_years(year, first),
                 "ordinal": _ordinal(year - first + 1),
             }
         )
@@ -209,7 +217,7 @@ LEGEND = (
     '<span><i style="background:var(--gain)"></i>Gained vote</span>'
     '<span><i style="background:var(--lose)"></i>Lost vote</span>'
     '<span><i style="background:var(--new-bg);box-shadow:inset 0 -3px var(--new)"></i>First-time voter / first year on ballot</span>'
-    '<span><i style="background:var(--final-bg);box-shadow:inset 0 -3px var(--lose)"></i>Final year on ballot</span>'
+    '<span><i style="background:var(--final-bg);box-shadow:inset 0 -3px var(--final-line)"></i>Final year on ballot</span>'
     "</div>"
 )
 
@@ -245,7 +253,6 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
         return f'<td class="c {cls}">{n:+d}</td>' if n else '<td class="c">0</td>'
 
     body = [
-        stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
         stat_row(
             "% of public ballots",
             lambda s: (
@@ -254,6 +261,7 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
                 f'{s["pct"]:.1f}%</td>'
             ),
         ),
+        stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
         stat_row("Gained votes", lambda s: f'<td class="c">{s["gained"] or ""}</td>'),
         stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"] or ""}</td>'),
         stat_row("Net +/-", net_cell),
