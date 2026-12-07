@@ -2,7 +2,7 @@
 :root{--bg:#000e29;--panel:#00163d;--accent:#ba0c2f;--border:#949caa;
 --stat-bg:#5f4d12;--line:rgba(148,156,170,.22);--text:#e8eefb;--muted:#8ea3c7;
 --new:#2dd4bf;--gain:#4ade80;--lose:#ba0c2f;--lose-text:#f87171;--bar:rgba(96,165,250,.38);
---new-bg:#0b4a5c;--final-bg:#5c0718;--final-line:#ba0c2f}
+--new-bg:#0b4a5c;--ret:#fb923c;--ret-bg:#5c3410;--final-bg:#5c0718;--final-line:#ba0c2f}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
 font:14px 'IBM Plex Sans Condensed','Arial Narrow',system-ui,sans-serif}
@@ -113,15 +113,18 @@ vertical-align:bottom;font-weight:400}
 .tracker tr.band td.stick{background:var(--panel);color:var(--text);font-weight:600;font-size:12px}
 .tracker tr.voter td.stick{font-weight:600;font-size:12px}
 .tracker tr.voter td.stick.ft{background:var(--new-bg);color:var(--text);box-shadow:inset 0 -3px var(--new)}
+.tracker tr.voter td.stick.ret{background:var(--ret-bg);color:var(--text);box-shadow:inset 0 -3px var(--ret)}
+.tracker th.tot,.tracker td.tot{background:var(--panel);font-weight:600;font-size:12px;min-width:56px}
 .tracker tr.voter td.stick.anon{font-style:italic;color:var(--muted)}
 /* Voter name, then an optional ballot link that never gets cut off */
 .tracker .vcell{display:flex;align-items:baseline;gap:6px;min-width:0}
 .tracker .vcell .vn{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tracker .vcell .bl{flex:none;font-style:italic;font-weight:400;font-size:11px;color:var(--border);text-decoration:none}
 .tracker .vcell .bl:hover{text-decoration:underline;color:var(--text)}
-.tracker tr.voter:hover td:not(.gain):not(.lose):not(.stick){background:rgba(255,255,255,.04)}
+.tracker tr.voter:hover td:not(.gain):not(.lose):not(.stick):not(.tot){background:rgba(255,255,255,.04)}
 .tracker tr.voter:hover td.stick{background:#002052}
 .tracker tr.voter:hover td.stick.ft{background:#0e5d73}
+.tracker tr.voter:hover td.stick.ret{background:#734214}
 @media (max-width:600px){
  .tracker .stick{width:120px;min-width:120px;max-width:120px;font-size:12px;padding:0 6px}
  .tracker td.c{width:64px;min-width:64px;height:24px}
