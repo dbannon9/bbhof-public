@@ -159,6 +159,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
     lost = {p["id"]: 0 for p in plist}
     votes = {p["id"]: 0 for p in plist}
     on_ballot = {p["id"]: 0 for p in plist}
+    ft_votes = {p["id"]: 0 for p in plist}
+    ft_n = 0
 
     for v in voters.itertuples(index=False):
         vid = v.voter_id
@@ -169,6 +171,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
         else:
             label = str(v.name)
 
+        first_time = vid not in earlier
+        ft_n += first_time
         cells = []
         for p in plist:
             pid = p["id"]
@@ -177,6 +181,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
             if sel is not None:
                 on_ballot[pid] += 1
                 votes[pid] += int(sel)
+                if first_time:
+                    ft_votes[pid] += int(sel)
 
             state = ""
             if sel is not None and key in prev and not p["is_new"]:
@@ -197,7 +203,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 "anon": is_anon,
                 # Never link an anonymous ballot: the link could reveal the voter
                 "link": "" if is_anon else _ballot_link(getattr(v, "link_to_ballot", None)),
-                "first_time": vid not in earlier,
+                "first_time": first_time,
                 # Voted in some earlier year, but not the year before this one
                 "returning": vid in earlier and vid not in last_year,
                 "total": sum(c["selected"] for c in cells),
@@ -213,12 +219,13 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
             {
                 "votes": votes[pid],
                 "pct": pct,
+                "ft_pct": ft_votes[pid] / ft_n * 100 if ft_n else 0.0,
                 "gained": gained[pid],
                 "lost": lost[pid],
                 "net": gained[pid] - lost[pid],
             }
         )
-    return {"year": year, "players": plist, "stats": stats, "rows": rows}
+    return {"year": year, "players": plist, "stats": stats, "rows": rows, "first_time_n": ft_n}
 
 
 #%% HTML fragment (same markup as app/tracker_table.py; CSS lives in static/style.css)
@@ -263,15 +270,16 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
         cls = "net-pos" if n > 0 else "net-neg" if n < 0 else ""
         return f'<td class="c {cls}">{n:+d}</td>' if n else '<td class="c">0</td>'
 
+    def pct_cell(v):
+        return (
+            f'<td class="c pct" style="background-image:linear-gradient(to top,'
+            f'var(--bar) {v:.1f}%,transparent {v:.1f}%)">{v:.1f}%</td>'
+        )
+
     body = [
-        stat_row(
-            "% of public ballots",
-            lambda s: (
-                f'<td class="c pct" style="background-image:linear-gradient(to top,'
-                f'var(--bar) {s["pct"]:.1f}%,transparent {s["pct"]:.1f}%)">'
-                f'{s["pct"]:.1f}%</td>'
-            ),
-        ),
+        stat_row("% of public ballots", lambda s: pct_cell(s["pct"])),
+        stat_row(f'% of first-time voters ({m.get("first_time_n", 0)})',
+                 lambda s: pct_cell(s["ft_pct"])),
         stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
         stat_row("Gained votes", lambda s: f'<td class="c">{s["gained"]}</td>'),
         stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"]}</td>'),
