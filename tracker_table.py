@@ -79,6 +79,7 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
         "ballots": year_ballots,
         "voters": year_voters,
         "earlier_voters": earlier.drop_duplicates(),
+        "last_year_voters": ballots.loc[ballots["year"] == year - 1, ["voter_id"]].drop_duplicates(),
     }
 
 
@@ -119,6 +120,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
     ballots = data["ballots"]
     voters = data["voters"]
     earlier = set(data["earlier_voters"]["voter_id"])
+    last_year = set(data["last_year_voters"]["voter_id"])
 
     cur, prev = {}, {}
     color_ok, total_ok, anon_ballot_voters = {}, {}, set()
@@ -141,7 +143,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 "id": p.player_id,
                 "name": str(p.name),
                 "is_new": first == year,
-                "is_last": year - first + 1 >= _max_years(year, first),
+                "is_last": year - first + 1 == _max_years(year, first),
                 "ordinal": _ordinal(year - first + 1),
             }
         )
@@ -190,6 +192,9 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 # Never link an anonymous ballot: the link could reveal the voter
                 "link": "" if is_anon else _ballot_link(getattr(v, "link_to_ballot", None)),
                 "first_time": vid not in earlier,
+                # Voted in some earlier year, but not the year before this one
+                "returning": vid in earlier and vid not in last_year,
+                "total": sum(c["selected"] for c in cells),
                 "cells": cells,
             }
         )
@@ -217,6 +222,7 @@ LEGEND = (
     '<span><i style="background:var(--gain)"></i>Gained vote</span>'
     '<span><i style="background:var(--lose)"></i>Lost vote</span>'
     '<span><i style="background:var(--new-bg);box-shadow:inset 0 -3px var(--new)"></i>First-time voter / first year on ballot</span>'
+    '<span><i style="background:var(--ret-bg);box-shadow:inset 0 -3px var(--ret)"></i>Returning voter (skipped last year)</span>'
     '<span><i style="background:var(--final-bg);box-shadow:inset 0 -3px var(--final-line)"></i>Final year on ballot</span>'
     "</div>"
 )
@@ -240,10 +246,11 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
             f'<th class="{cls}"><span class="ln">{name}</span>'
             f'<span class="yr">{p["ordinal"]}</span></th>'
         )
+    head.append('<th class="tot">Total votes</th>')
 
     def stat_row(label, fn, cls=""):
         tds = "".join(fn(s) for s in stats)
-        return f'<tr class="stat {cls}"><td class="stick">{label}</td>{tds}</tr>'
+        return f'<tr class="stat {cls}"><td class="stick">{label}</td>{tds}<td class="tot"></td></tr>'
 
     def net_cell(s):
         n = s["net"]
@@ -264,11 +271,11 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
         stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"]}</td>'),
         stat_row("Net +/-", net_cell),
         f'<tr class="band"><td class="stick">Ballots ({len(rows)})</td>'
-        f'<td colspan="{n}"></td></tr>',
+        f'<td colspan="{n + 1}"></td></tr>',
     ]
 
     for r in rows:
-        classes = " ".join(c for c, on in (("ft", r["first_time"]), ("anon", r["anon"])) if on)
+        classes = " ".join(c for c, on in (("ft", r["first_time"]), ("ret", r.get("returning")), ("anon", r["anon"])) if on)
         tds = "".join(
             f'<td class="c {c["state"]}">{"x" if c["selected"] else ""}</td>' for c in r["cells"]
         )
@@ -278,7 +285,7 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
                      f'rel="noopener noreferrer"><span class="bl-x">link to </span>ballot</a>')
         body.append(
             f'<tr class="voter"><td class="stick {classes}" title="{esc(r["label"])}">'
-            f'<div class="vcell">{name}</div></td>{tds}</tr>'
+            f'<div class="vcell">{name}</div></td>{tds}<td class="c tot">{r["total"]}</td></tr>'
         )
 
     return (
