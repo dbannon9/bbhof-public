@@ -143,7 +143,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 "id": p.player_id,
                 "name": str(p.name),
                 "is_new": first == year,
-                "is_last": year - first + 1 >= _max_years(year, first),
+                "is_last": year - first + 1 == _max_years(year, first),
                 "ordinal": _ordinal(year - first + 1),
             }
         )
