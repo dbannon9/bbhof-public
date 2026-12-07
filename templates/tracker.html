@@ -4,6 +4,7 @@
 <div class="page-head">
   <h1>{{ year }} Ballot Tracker</h1>
   {% with section = 'tracker' %}{% include "_year_picker.html" %}{% endwith %}
+  {% if expected %}<p class="expected">Expected number of ballots: <strong>{{ "{:,}".format(expected) }}</strong></p>{% endif %}
 </div>
 {{ table | safe }}
 {% endblock %}
