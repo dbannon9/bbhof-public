@@ -36,12 +36,18 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
     on_ballot = bbwaa.loc[bbwaa["year"] == year, ["player_id"]]
     year_players = (
         on_ballot.merge(
-            players[["player_id", "player_name", "first_year_on_ballot"]],
+            players[["player_id", "player_name", "player_first", "player_last", "first_year_on_ballot"]],
             on="player_id", how="left",
         )
         .rename(columns={"player_name": "name"})
         .drop_duplicates(subset="player_id")
     )
+    # Columns run A to Z by last name, then first name
+    year_players["sort_key"] = [
+        tuple(_sort_text(x) for x in (r.player_last, r.player_first, r.name))
+        for r in year_players.itertuples(index=False)
+    ]
+    year_players = year_players.sort_values("sort_key", kind="stable").drop(columns="sort_key")
 
     # SQL_BALLOTS: vote rows, with is_anonymous from their ballot
     year_ballots = votes.loc[
