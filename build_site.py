@@ -69,7 +69,7 @@ def load_tables() -> dict[str, pd.DataFrame]:
         with engine.connect() as conn:
             tables = {
                 name: pd.read_sql_table(name, conn)
-                for name in ("players", "voters", "ballots", "votes", "bbwaa_ballots")
+                for name in ("players", "voters", "ballots", "votes", "bbwaa_ballots", "ballot_year")
             }
         engine.dispose()
     except Exception as e:  # show the cause without echoing the URL or password
@@ -152,6 +152,13 @@ def main() -> None:
         root = "../" * (rel.count("/") + 1) if rel else ""
         path.write_text(env.get_template(template).render(root=root, **ctx), encoding="utf-8")
 
+    # Expected number of ballots for each year (blank when not entered yet)
+    expected = {
+        int(r.year): int(r.expected_voters)
+        for r in tables["ballot_year"].itertuples()
+        if pd.notna(r.expected_voters)
+    }
+
     # Tracker and summary, one page per year
     for year in years:
         model = build_model(tracker_data(tables, year), year)
@@ -159,7 +166,7 @@ def main() -> None:
             root = "../" * (rel.count("/") + 1) if rel else ""
             links = {pid: f"{root}players/{s}/" for pid, s in slugs.items()}
             write(rel, "tracker.html", page="tracker", year=year,
-                  table=render_table(model, links))
+                  expected=expected.get(year), table=render_table(model, links))
         write(f"summary/{year}", "summary.html", page="summary", year=year,
               s=year_summary(tables, year), slugs=slugs)
 
