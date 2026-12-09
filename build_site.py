@@ -16,6 +16,7 @@ app/.streamlit/secrets.toml next to this folder, for local builds.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -138,7 +139,9 @@ def main() -> None:
 
     env = Environment(loader=FileSystemLoader(HERE / "templates"),
                       autoescape=select_autoescape(["html"]))
-    env.globals.update(site_title=SITE_TITLE, years=years, latest=latest)
+    # Changes with style.css, so browsers fetch the new file after each style change
+    css_version = hashlib.sha1((HERE / "static" / "style.css").read_bytes()).hexdigest()[:8]
+    env.globals.update(site_title=SITE_TITLE, years=years, latest=latest, css_version=css_version)
 
     if OUT.exists():
         shutil.rmtree(OUT)

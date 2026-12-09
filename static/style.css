@@ -117,14 +117,14 @@ vertical-align:bottom;font-weight:400}
 .tracker tr.voter td.stick.ft{background:var(--new-bg);color:var(--text);box-shadow:inset 0 -3px var(--new)}
 .tracker tr.voter td.stick.ret{background:var(--ret-bg);color:var(--text);box-shadow:inset 0 -3px var(--ret)}
 .tracker th.tot,.tracker td.tot{background:var(--panel);font-weight:600;font-size:12px;min-width:56px}
-.tracker th.added,.tracker td.added{background:var(--panel);font-size:12px;min-width:64px;white-space:nowrap}
+.tracker th.added,.tracker td.added{background:var(--panel);font-weight:600;font-size:12px;min-width:64px;white-space:nowrap}
 .tracker tr.voter td.stick.anon{font-style:italic;color:var(--muted)}
 /* Voter name, then an optional ballot link that never gets cut off */
 .tracker .vcell{display:flex;align-items:baseline;gap:6px;min-width:0}
 .tracker .vcell .vn{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tracker .vcell .bl{flex:none;font-style:italic;font-weight:400;font-size:11px;color:var(--border);text-decoration:none}
 .tracker .vcell .bl:hover{text-decoration:underline;color:var(--text)}
-.tracker tr.voter:hover td:not(.gain):not(.lose):not(.stick):not(.tot){background:rgba(255,255,255,.04)}
+.tracker tr.voter:hover td:not(.gain):not(.lose):not(.stick):not(.tot):not(.added){background:rgba(255,255,255,.04)}
 .tracker tr.voter:hover td.stick{background:#002052}
 .tracker tr.voter:hover td.stick.ft{background:#0e5d73}
 .tracker tr.voter:hover td.stick.ret{background:#734214}
