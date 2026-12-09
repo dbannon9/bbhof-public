@@ -57,7 +57,8 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
     ].merge(ballots[["ballot_id", "is_anonymous"]], on="ballot_id", how="left")
 
     # SQL_VOTERS (plus each ballot's link), sorted by last name
-    this_year = ballots.loc[ballots["year"] == year, ["voter_id", "is_anonymous", "link_to_ballot"]]
+    this_year = ballots.loc[ballots["year"] == year].reindex(
+        columns=["voter_id", "is_anonymous", "link_to_ballot", "added_date"])
     anon = (
         this_year.assign(is_anonymous=this_year["is_anonymous"].fillna(False).astype(bool))
         .groupby("voter_id", as_index=False)["is_anonymous"].any()
@@ -66,7 +67,7 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
     year_voters = (
         voters[["voter_id", "voter_name", "voter_first", "voter_last"]]
         .merge(anon, on="voter_id", how="inner")
-        .merge(this_year[["voter_id", "link_to_ballot"]].drop_duplicates("voter_id"),
+        .merge(this_year[["voter_id", "link_to_ballot", "added_date"]].drop_duplicates("voter_id"),
                on="voter_id", how="left")
         .rename(columns={"voter_name": "name"})
     )
@@ -111,6 +112,14 @@ def _b(x) -> bool:
     if x is None or pd.isna(x):
         return False
     return bool(x)
+
+
+def _short_date(d) -> str:
+    """Ballot's added date as M/D/YY, blank when unknown."""
+    if d is None or pd.isna(d):
+        return ""
+    d = pd.Timestamp(d)
+    return f"{d.month}/{d.day}/{d:%y}"
 
 
 def _ordinal(n: int) -> str:
@@ -207,6 +216,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 # Voted in some earlier year, but not the year before this one
                 "returning": vid in earlier and vid not in last_year,
                 "total": sum(c["selected"] for c in cells),
+                "added": _short_date(getattr(v, "added_date", None)),
                 "cells": cells,
             }
         )
@@ -260,10 +270,11 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
             f'<span class="yr">{p["ordinal"]}</span></th>'
         )
     head.append('<th class="tot">Total votes</th>')
+    head.append('<th class="added">Date Added</th>')
 
     def stat_row(label, fn, cls=""):
         tds = "".join(fn(s) for s in stats)
-        return f'<tr class="stat {cls}"><td class="stick">{label}</td>{tds}<td class="tot"></td></tr>'
+        return f'<tr class="stat {cls}"><td class="stick">{label}</td>{tds}<td class="tot"></td><td class="added"></td></tr>'
 
     def net_cell(s):
         n = s["net"]
@@ -285,7 +296,7 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
         stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"]}</td>'),
         stat_row("Net +/-", net_cell),
         f'<tr class="band"><td class="stick">Ballots ({len(rows)})</td>'
-        f'<td colspan="{n + 1}"></td></tr>',
+        f'<td colspan="{n + 2}"></td></tr>',
     ]
 
     for r in rows:
@@ -299,7 +310,8 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
                      f'rel="noopener noreferrer"><span class="bl-x">link to </span>ballot</a>')
         body.append(
             f'<tr class="voter"><td class="stick {classes}" title="{esc(r["label"])}">'
-            f'<div class="vcell">{name}</div></td>{tds}<td class="c tot">{r["total"]}</td></tr>'
+            f'<div class="vcell">{name}</div></td>{tds}<td class="c tot">{r["total"]}</td>'
+            f'<td class="c added">{esc(r.get("added", ""))}</td></tr>'
         )
 
     return (
