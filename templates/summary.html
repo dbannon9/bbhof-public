@@ -22,6 +22,7 @@
 {%- endmacro %}
 <section>
   <h2>Summary statistics</h2>
+  {% if show_needed %}
   <p class="note">
     {% if stats.expected is not none %}
       Expected ballots: <strong>{{ "{:,}".format(stats.expected) }}</strong> ·
@@ -32,6 +33,7 @@
       No expected ballot count for {{ year }}, so the "needed" columns show a dash.
     {% endif %}
   </p>
+  {% endif %}
   <div class="scroll-x">
   <table class="data stats">
     <thead><tr>
@@ -42,10 +44,12 @@
       <th class="num">Gained votes</th>
       <th class="num">Lost votes</th>
       <th class="num">Net +/-</th>
+      {% if show_needed %}
       <th class="num">% needed on remaining ballots for 75%</th>
       <th class="num">Additional votes needed for 75%</th>
       <th class="num">% needed on remaining ballots for 5%</th>
       <th class="num">Additional votes needed for 5%</th>
+      {% endif %}
     </tr></thead>
     <tbody>
     {% for r in stats.rows | sort(attribute='votes', reverse=True) %}
@@ -58,10 +62,12 @@
         <td class="num">{{ r.gained }}</td>
         <td class="num">{{ r.lost }}</td>
         <td class="num{% if r.net > 0 %} net-pos{% elif r.net < 0 %} net-neg{% endif %}">{{ '%+d' % r.net if r.net else 0 }}</td>
+        {% if show_needed %}
         <td class="num">{{ need_pct(r.elect, 'Clinched') }}</td>
         <td class="num">{{ need_votes(r.elect) }}</td>
         <td class="num">{{ need_pct(r.keep, 'Safe') }}</td>
         <td class="num">{{ need_votes(r.keep) }}</td>
+        {% endif %}
       </tr>
     {% endfor %}
     </tbody>

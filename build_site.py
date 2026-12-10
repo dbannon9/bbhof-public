@@ -180,7 +180,8 @@ def main() -> None:
                   as_of=as_of if year == latest else None, table=render_table(model, links))
         write(f"summary/{year}", "summary.html", page="summary", year=year,
               s=year_summary(tables, year), slugs=slugs,
-              stats=summary_stats(model, expected.get(year), collected.get(year, 0)))
+              stats=summary_stats(model, expected.get(year), collected.get(year, 0)),
+              show_needed=year == latest)  # the four "needed" columns: current year only
 
     # Players
     on_ballot = tables["bbwaa_ballots"].groupby("player_id")["year"].apply(
