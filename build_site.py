@@ -16,6 +16,7 @@ app/.streamlit/secrets.toml next to this folder, for local builds.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,8 @@ import shutil
 import sys
 import tomllib
 import unicodedata
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import pandas as pd
@@ -138,7 +141,9 @@ def main() -> None:
 
     env = Environment(loader=FileSystemLoader(HERE / "templates"),
                       autoescape=select_autoescape(["html"]))
-    env.globals.update(site_title=SITE_TITLE, years=years, latest=latest)
+    # Changes with style.css, so browsers fetch the new file after each style change
+    css_version = hashlib.sha1((HERE / "static" / "style.css").read_bytes()).hexdigest()[:8]
+    env.globals.update(site_title=SITE_TITLE, years=years, latest=latest, css_version=css_version)
 
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -159,6 +164,11 @@ def main() -> None:
         if pd.notna(r.expected_voters)
     }
 
+    # Ballots collected so far for each year, and the build date (US Eastern) they're as of
+    collected = dict(zip(totals["year"].astype(int), totals["total_ballots"].astype(int)))
+    today = datetime.now(ZoneInfo("America/New_York"))
+    as_of = f"{today:%B} {today.day}, {today.year}"
+
     # Tracker and summary, one page per year
     for year in years:
         model = build_model(tracker_data(tables, year), year)
@@ -166,7 +176,8 @@ def main() -> None:
             root = "../" * (rel.count("/") + 1) if rel else ""
             links = {pid: f"{root}players/{s}/" for pid, s in slugs.items()}
             write(rel, "tracker.html", page="tracker", year=year,
-                  expected=expected.get(year), table=render_table(model, links))
+                  expected=expected.get(year), collected=collected.get(year, 0),
+                  as_of=as_of if year == latest else None, table=render_table(model, links))
         write(f"summary/{year}", "summary.html", page="summary", year=year,
               s=year_summary(tables, year), slugs=slugs)
 

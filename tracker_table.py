@@ -289,9 +289,9 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
 
     body = [
         stat_row("% of public ballots", lambda s: pct_cell(s["pct"])),
+        stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
         stat_row(f'% of first-time voters ({m.get("first_time_n", 0)})',
                  lambda s: pct_cell(s["ft_pct"])),
-        stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
         stat_row("Gained votes", lambda s: f'<td class="c">{s["gained"]}</td>'),
         stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"]}</td>'),
         stat_row("Net +/-", net_cell),
