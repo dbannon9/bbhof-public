@@ -32,7 +32,8 @@ h2{font-size:18px;margin:16px 0 8px;padding-bottom:6px;border-bottom:2px solid v
 .picker{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:12px}
 .picker select,.picker input{font:inherit;font-size:14px;color:var(--text);background:var(--panel);
 border:1px solid var(--border);border-radius:6px;padding:5px 8px;min-width:120px}
-.expected{margin:0 0 6px;color:var(--muted)}
+.counts{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 6px}
+.expected{margin:0;color:var(--muted)}
 .expected strong{color:var(--text);font-variant-numeric:tabular-nums}
 
 /* Two-column layout for summary and player pages */
