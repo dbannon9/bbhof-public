@@ -157,7 +157,7 @@ def main() -> None:
         root = "../" * (rel.count("/") + 1) if rel else ""
         path.write_text(env.get_template(template).render(root=root, **ctx), encoding="utf-8")
 
-    # Expected number of ballots for each year (blank when not entered yet)
+    # Expected number of ballots for each year (shown for the latest year only)
     expected = {
         int(r.year): int(r.expected_voters)
         for r in tables["ballot_year"].itertuples()
@@ -176,7 +176,7 @@ def main() -> None:
             root = "../" * (rel.count("/") + 1) if rel else ""
             links = {pid: f"{root}players/{s}/" for pid, s in slugs.items()}
             write(rel, "tracker.html", page="tracker", year=year,
-                  expected=expected.get(year), collected=collected.get(year, 0),
+                  expected=expected.get(year) if year == latest else None, collected=collected.get(year, 0),
                   as_of=as_of if year == latest else None, table=render_table(model, links))
         write(f"summary/{year}", "summary.html", page="summary", year=year,
               s=year_summary(tables, year), slugs=slugs)
