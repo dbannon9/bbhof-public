@@ -34,7 +34,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy import create_engine
 
 from pages_data import player_history, total_ballots_by_year, year_summary
-from tracker_table import build_model, render_table, tracker_data
+from tracker_table import build_model, render_table, summary_stats, tracker_data
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "_site"
@@ -179,7 +179,8 @@ def main() -> None:
                   expected=expected.get(year) if year == latest else None, collected=collected.get(year, 0),
                   as_of=as_of if year == latest else None, table=render_table(model, links))
         write(f"summary/{year}", "summary.html", page="summary", year=year,
-              s=year_summary(tables, year), slugs=slugs)
+              s=year_summary(tables, year), slugs=slugs,
+              stats=summary_stats(model, expected.get(year), collected.get(year, 0)))
 
     # Players
     on_ballot = tables["bbwaa_ballots"].groupby("player_id")["year"].apply(

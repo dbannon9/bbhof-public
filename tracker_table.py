@@ -243,6 +243,51 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
     return {"year": year, "players": plist, "stats": stats, "rows": rows, "first_time_n": ft_n}
 
 
+#%% Summary statistics (the tracker's stat rows, one row per player, for the summary page)
+# --------------------------------------------------------------------------
+ELECT_PCT, KEEP_PCT = 75, 5
+
+
+def _needed(target_pct: int, votes: int, expected: int | None, remaining: int | None) -> dict:
+    """Votes still needed to reach target_pct of all expected ballots, and the share of
+    the remaining (not yet public) ballots that takes.
+
+    kind: "" (show the numbers), "none" (no expected count: dash),
+    "done" (target already reached), "elim" (needs more than the remaining ballots).
+    """
+    if expected is None:
+        return {"kind": "none", "votes": None, "pct": None}
+    target = -(-target_pct * expected // 100)  # ceil(target% x expected), exact integer math
+    need = max(target - votes, 0)
+    if need == 0:
+        return {"kind": "done", "votes": 0, "pct": None}
+    if need > remaining:
+        return {"kind": "elim", "votes": need, "pct": None}
+    return {"kind": "", "votes": need, "pct": need / remaining * 100}
+
+
+def summary_stats(m: dict, expected: int | None, collected: int) -> dict:
+    """The tracker's summary rows for each player, in the tracker's order, plus
+    votes / % of remaining ballots needed for 75% and for 5%.
+
+    Remaining ballots = expected - collected (never below 0). Anonymous ballots
+    count everywhere here, same as the tracker.
+    """
+    remaining = max(expected - collected, 0) if expected is not None else None
+    rows = []
+    for p, s in zip(m["players"], m["stats"]):
+        rows.append({
+            "id": p["id"], "name": p["name"], "ordinal": p["ordinal"],
+            "is_new": p["is_new"], "is_last": p["is_last"],
+            **s,
+            "elect": _needed(ELECT_PCT, s["votes"], expected, remaining),
+            "keep": ({"kind": "last", "votes": None, "pct": None} if p["is_last"]
+                     else _needed(KEEP_PCT, s["votes"], expected, remaining)),
+        })
+    return {"rows": rows, "expected": expected, "collected": collected,
+            "remaining": remaining, "first_time_n": m.get("first_time_n", 0)}
+
+
 #%% HTML fragment (same markup as app/tracker_table.py; CSS lives in static/style.css)
 # --------------------------------------------------------------------------
 LEGEND = (
