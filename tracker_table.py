@@ -52,13 +52,12 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
     # SQL_BALLOTS: vote rows, with is_anonymous from their ballot
     year_ballots = votes.loc[
         votes["year"].isin([year, year - 1]),
-        ["ballot_id", "voter_id", "player_id", "year", "is_player_selected",
-         "include_change_color", "include_in_change_total"],
+        ["ballot_id", "voter_id", "player_id", "year", "is_player_selected"],
     ].merge(ballots[["ballot_id", "is_anonymous"]], on="ballot_id", how="left")
 
     # SQL_VOTERS (plus each ballot's link), sorted by last name
     this_year = ballots.loc[ballots["year"] == year].reindex(
-        columns=["voter_id", "is_anonymous", "link_to_ballot", "added_date"])
+        columns=["voter_id", "is_anonymous", "link_to_ballot", "added_date", "is_post_announcement"])
     anon = (
         this_year.assign(is_anonymous=this_year["is_anonymous"].fillna(False).astype(bool))
         .groupby("voter_id", as_index=False)["is_anonymous"].any()
@@ -67,12 +66,14 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
     year_voters = (
         voters[["voter_id", "voter_name", "voter_first", "voter_last"]]
         .merge(anon, on="voter_id", how="inner")
-        .merge(this_year[["voter_id", "link_to_ballot", "added_date"]].drop_duplicates("voter_id"),
+        .merge(this_year[["voter_id", "link_to_ballot", "added_date", "is_post_announcement"]]
+               .drop_duplicates("voter_id"),
                on="voter_id", how="left")
         .rename(columns={"voter_name": "name"})
     )
+    # Pre-announcement ballots first, then post-announcement; each by last name
     year_voters["sort_key"] = [
-        tuple(_sort_text(x) for x in (r.voter_last, r.voter_first, r.name))
+        (_b(r.is_post_announcement),) + tuple(_sort_text(x) for x in (r.voter_last, r.voter_first, r.name))
         for r in year_voters.itertuples(index=False)
     ]
     year_voters = year_voters.sort_values("sort_key", kind="stable").drop(columns="sort_key")
@@ -138,14 +139,12 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
     last_year = set(data["last_year_voters"]["voter_id"])
 
     cur, prev = {}, {}
-    color_ok, total_ok, anon_ballot_voters = {}, {}, set()
+    anon_ballot_voters = set()
     prev_anon_voters = set()  # voters whose ballot last year was anonymous
     for r in ballots.itertuples(index=False):
         key = (r.voter_id, r.player_id)
         if r.year == year:
             cur[key] = _b(r.is_player_selected)
-            color_ok[key] = _b(r.include_change_color)
-            total_ok[key] = _b(r.include_in_change_total)
             if _b(r.is_anonymous):
                 anon_ballot_voters.add(r.voter_id)
         else:
@@ -205,10 +204,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 elif prev[key] and (not sel):
                     state = "lose"
             if state:
-                if total_ok.get(key):
-                    (gained if state == "gain" else lost)[pid] += 1
-                if not color_ok.get(key):
-                    state = ""
+                (gained if state == "gain" else lost)[pid] += 1
             cells.append({"selected": bool(sel), "state": state})
 
         rows.append(
@@ -222,6 +218,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 "returning": vid in earlier and vid not in last_year,
                 "total": sum(c["selected"] for c in cells),
                 "added": _short_date(getattr(v, "added_date", None)),
+                "post": _b(getattr(v, "is_post_announcement", None)),
                 "cells": cells,
             }
         )
@@ -349,7 +346,14 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
         f'<td colspan="{n + 2}"></td></tr>',
     ]
 
-    for r in rows:
+    n_post = sum(1 for r in rows if r.get("post"))
+    for i, r in enumerate(rows):
+        # Post-announcement ballots come last; a band row starts that section
+        if r.get("post") and not (i and rows[i - 1].get("post")):
+            body.append(
+                f'<tr class="band"><td class="stick">Post-Announcement Ballots ({n_post})</td>'
+                f'<td colspan="{n + 2}"></td></tr>'
+            )
         classes = " ".join(c for c, on in (("ft", r["first_time"]), ("ret", r.get("returning")), ("anon", r["anon"])) if on)
         tds = "".join(
             f'<td class="c {c["state"]}">{"x" if c["selected"] else ""}</td>' for c in r["cells"]
