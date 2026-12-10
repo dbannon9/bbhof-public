@@ -177,3 +177,10 @@ display:inline-flex;align-items:center;justify-content:center;font-size:12px;lin
  .voter-cols{grid-template-columns:1fr}
  .voter-chart{position:static;order:-1}
 }
+/* Voter page: gained (green) and lost (red) votes against the voter's previous year, as on the tracker */
+.ballot-grid li.gain a,.ballot-grid li.gain{color:var(--gain)}
+.ballot-grid li.lose a,.ballot-grid li.lose{color:var(--lose-text)}
+.ballot-grid li.lose{font-weight:600}
+.legend-note{color:var(--muted);font-size:12px;margin:6px 0 0}
+.legend-note .gain{color:var(--gain);font-weight:600}
+.legend-note .lose{color:var(--lose-text);font-weight:600}

@@ -31,7 +31,7 @@
   </div>
   <ul class="ballot-grid">
     {% for p in b.players %}
-    <li class="{{ 'on' if p.selected else '' }}">
+    <li class="{{ 'on' if p.selected else '' }} {{ p.change }}"{% if p.change %} title="{{ 'Gained vote: not picked the year before' if p.change == 'gain' else 'Lost vote: picked the year before' }}"{% endif %}>
       <span class="box" role="img" aria-label="{{ 'voted for' if p.selected else 'not voted for' }}">{% if p.selected %}✓{% endif %}</span>
       {% if p.slug %}<a href="{{ root }}players/{{ p.slug }}/">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}
     </li>
@@ -43,6 +43,8 @@
 <aside class="voter-chart">
   <h2>Votes by Year</h2>
   <section class="chart">{{ chart | safe }}</section>
+  <p class="legend-note"><span class="gain">Green</span>: gained vote (not picked the year before).
+    <span class="lose">Red</span>: lost vote (picked the year before).</p>
 </aside>
 </div>
 <script src="{{ root }}static/voters.js"></script>
