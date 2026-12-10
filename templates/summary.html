@@ -10,14 +10,14 @@
 {% macro need_pct(n, done_label) -%}
   {%- if n.kind == 'none' %}{{ dim('—') }}
   {%- elif n.kind == 'last' %}{{ dim('Last Year') }}
-  {%- elif n.kind == 'elim' %}{{ dim('Elim.') }}
+  {%- elif n.kind == 'elim' %}{{ dim('Eliminated') }}
   {%- elif n.kind == 'done' %}{{ dim(done_label) }}
   {%- else %}{{ '%.1f' % n.pct }}%{% endif -%}
 {%- endmacro %}
 {% macro need_votes(n) -%}
   {%- if n.kind == 'none' %}{{ dim('—') }}
   {%- elif n.kind == 'last' %}{{ dim('Last Year') }}
-  {%- elif n.kind == 'elim' %}{{ dim('Elim.') }}
+  {%- elif n.kind == 'elim' %}{{ dim('Eliminated') }}
   {%- else %}{{ n.votes }}{% endif -%}
 {%- endmacro %}
 <section>
@@ -74,32 +74,15 @@
   </table>
   </div>
 </section>
-<div class="cols">
-  <section>
-    <h2>Votes by player</h2>
-    <table class="data">
-      <thead><tr><th>Player</th><th class="num">Total Votes</th><th class="num">Percentage of Ballots</th></tr></thead>
-      <tbody>
-      {% for p in s.players %}
-        <tr>
-          <td><a class="plink" href="{{ root }}players/{{ slugs[p.player_id] }}/">{{ p.player_name }}</a></td>
-          <td class="num">{{ p.vote_count }}</td>
-          <td class="num fill" style="--pct:{{ '%.1f' % p.percentage }}%">{{ '%.1f' % p.percentage }}%</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
-  <section>
-    <h2>Votes per ballot</h2>
-    <table class="data">
-      <thead><tr><th>Vote Counts</th><th class="num">Ballots</th></tr></thead>
-      <tbody>
-      {% for d in s.distribution %}
-        <tr><td>{{ d.vote_count }} Vote Ballots</td><td class="num">{{ d.num_voters }}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
-</div>
+<section class="narrow">
+  <h2>Votes per ballot</h2>
+  <table class="data">
+    <thead><tr><th>Vote Counts</th><th class="num">Ballots</th></tr></thead>
+    <tbody>
+    {% for d in s.distribution %}
+      <tr><td>{{ d.vote_count }} Vote Ballots</td><td class="num">{{ d.num_voters }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
 {% endblock %}

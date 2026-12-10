@@ -39,6 +39,7 @@ border:1px solid var(--border);border-radius:6px;padding:5px 8px;min-width:120px
 /* Two-column layout for summary and player pages */
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;align-items:start}
 .chart{min-width:0}
+section.narrow{max-width:420px}
 
 /* Plain data tables */
 table.data{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
@@ -124,8 +125,10 @@ vertical-align:bottom;font-weight:400}
 .tracker td.net-pos{color:var(--gain)}
 .tracker td.net-neg{color:var(--lose-text)}
 .tracker td.pct{background-repeat:no-repeat}
-.tracker tr.band td{background:var(--panel);height:22px;color:var(--muted);font-size:12px}
-.tracker tr.band td.stick{background:var(--panel);color:var(--text);font-weight:600;font-size:12px}
+/* Section rows (Ballots / Post-Announcement Ballots): stat-row yellow, two lines tall, label wraps */
+.tracker tr.band td{background:var(--stat-bg);height:36px;color:var(--muted);font-size:12px}
+.tracker tr.band td.stick{background:var(--stat-bg);color:var(--text);font-weight:600;font-size:12px;
+line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;vertical-align:middle}
 .tracker tr.voter td.stick{font-weight:600;font-size:12px}
 .tracker tr.voter td.stick.ft{background:var(--new-bg);color:var(--text);box-shadow:inset 0 -3px var(--new)}
 .tracker tr.voter td.stick.ret{background:var(--ret-bg);color:var(--text);box-shadow:inset 0 -3px var(--ret)}
