@@ -10,14 +10,14 @@
 {% macro need_pct(n, done_label) -%}
   {%- if n.kind == 'none' %}{{ dim('—') }}
   {%- elif n.kind == 'last' %}{{ dim('Last Year') }}
-  {%- elif n.kind == 'elim' %}{{ dim('Elim.') }}
+  {%- elif n.kind == 'elim' %}{{ dim('Eliminated') }}
   {%- elif n.kind == 'done' %}{{ dim(done_label) }}
   {%- else %}{{ '%.1f' % n.pct }}%{% endif -%}
 {%- endmacro %}
 {% macro need_votes(n) -%}
   {%- if n.kind == 'none' %}{{ dim('—') }}
   {%- elif n.kind == 'last' %}{{ dim('Last Year') }}
-  {%- elif n.kind == 'elim' %}{{ dim('Elim.') }}
+  {%- elif n.kind == 'elim' %}{{ dim('Eliminated') }}
   {%- else %}{{ n.votes }}{% endif -%}
 {%- endmacro %}
 <section>
