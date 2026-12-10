@@ -52,13 +52,12 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
     # SQL_BALLOTS: vote rows, with is_anonymous from their ballot
     year_ballots = votes.loc[
         votes["year"].isin([year, year - 1]),
-        ["ballot_id", "voter_id", "player_id", "year", "is_player_selected",
-         "include_change_color", "include_in_change_total"],
+        ["ballot_id", "voter_id", "player_id", "year", "is_player_selected"],
     ].merge(ballots[["ballot_id", "is_anonymous"]], on="ballot_id", how="left")
 
     # SQL_VOTERS (plus each ballot's link), sorted by last name
     this_year = ballots.loc[ballots["year"] == year].reindex(
-        columns=["voter_id", "is_anonymous", "link_to_ballot", "added_date"])
+        columns=["voter_id", "is_anonymous", "link_to_ballot", "added_date", "is_post_announcement"])
     anon = (
         this_year.assign(is_anonymous=this_year["is_anonymous"].fillna(False).astype(bool))
         .groupby("voter_id", as_index=False)["is_anonymous"].any()
@@ -67,12 +66,14 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
     year_voters = (
         voters[["voter_id", "voter_name", "voter_first", "voter_last"]]
         .merge(anon, on="voter_id", how="inner")
-        .merge(this_year[["voter_id", "link_to_ballot", "added_date"]].drop_duplicates("voter_id"),
+        .merge(this_year[["voter_id", "link_to_ballot", "added_date", "is_post_announcement"]]
+               .drop_duplicates("voter_id"),
                on="voter_id", how="left")
         .rename(columns={"voter_name": "name"})
     )
+    # Pre-announcement ballots first, then post-announcement; each by last name
     year_voters["sort_key"] = [
-        tuple(_sort_text(x) for x in (r.voter_last, r.voter_first, r.name))
+        (_b(r.is_post_announcement),) + tuple(_sort_text(x) for x in (r.voter_last, r.voter_first, r.name))
         for r in year_voters.itertuples(index=False)
     ]
     year_voters = year_voters.sort_values("sort_key", kind="stable").drop(columns="sort_key")
@@ -138,17 +139,18 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
     last_year = set(data["last_year_voters"]["voter_id"])
 
     cur, prev = {}, {}
-    color_ok, total_ok, anon_ballot_voters = {}, {}, set()
+    anon_ballot_voters = set()
+    prev_anon_voters = set()  # voters whose ballot last year was anonymous
     for r in ballots.itertuples(index=False):
         key = (r.voter_id, r.player_id)
         if r.year == year:
             cur[key] = _b(r.is_player_selected)
-            color_ok[key] = _b(r.include_change_color)
-            total_ok[key] = _b(r.include_in_change_total)
             if _b(r.is_anonymous):
                 anon_ballot_voters.add(r.voter_id)
         else:
             prev[key] = _b(r.is_player_selected)
+            if _b(r.is_anonymous):
+                prev_anon_voters.add(r.voter_id)
 
     plist = []
     for p in players.itertuples(index=False):
@@ -194,16 +196,15 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                     ft_votes[pid] += int(sel)
 
             state = ""
-            if sel is not None and key in prev and not p["is_new"]:
+            # No gain/loss when either this year's or last year's ballot is anonymous
+            if (sel is not None and key in prev and not p["is_new"]
+                    and not is_anon and vid not in prev_anon_voters):
                 if (not prev[key]) and sel:
                     state = "gain"
                 elif prev[key] and (not sel):
                     state = "lose"
             if state:
-                if total_ok.get(key):
-                    (gained if state == "gain" else lost)[pid] += 1
-                if not color_ok.get(key):
-                    state = ""
+                (gained if state == "gain" else lost)[pid] += 1
             cells.append({"selected": bool(sel), "state": state})
 
         rows.append(
@@ -217,6 +218,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 "returning": vid in earlier and vid not in last_year,
                 "total": sum(c["selected"] for c in cells),
                 "added": _short_date(getattr(v, "added_date", None)),
+                "post": _b(getattr(v, "is_post_announcement", None)),
                 "cells": cells,
             }
         )
@@ -236,6 +238,51 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
             }
         )
     return {"year": year, "players": plist, "stats": stats, "rows": rows, "first_time_n": ft_n}
+
+
+#%% Summary statistics (the tracker's stat rows, one row per player, for the summary page)
+# --------------------------------------------------------------------------
+ELECT_PCT, KEEP_PCT = 75, 5
+
+
+def _needed(target_pct: int, votes: int, expected: int | None, remaining: int | None) -> dict:
+    """Votes still needed to reach target_pct of all expected ballots, and the share of
+    the remaining (not yet public) ballots that takes.
+
+    kind: "" (show the numbers), "none" (no expected count: dash),
+    "done" (target already reached), "elim" (needs more than the remaining ballots).
+    """
+    if expected is None:
+        return {"kind": "none", "votes": None, "pct": None}
+    target = -(-target_pct * expected // 100)  # ceil(target% x expected), exact integer math
+    need = max(target - votes, 0)
+    if need == 0:
+        return {"kind": "done", "votes": 0, "pct": None}
+    if need > remaining:
+        return {"kind": "elim", "votes": need, "pct": None}
+    return {"kind": "", "votes": need, "pct": need / remaining * 100}
+
+
+def summary_stats(m: dict, expected: int | None, collected: int) -> dict:
+    """The tracker's summary rows for each player, in the tracker's order, plus
+    votes / % of remaining ballots needed for 75% and for 5%.
+
+    Remaining ballots = expected - collected (never below 0). Anonymous ballots
+    count everywhere here, same as the tracker.
+    """
+    remaining = max(expected - collected, 0) if expected is not None else None
+    rows = []
+    for p, s in zip(m["players"], m["stats"]):
+        rows.append({
+            "id": p["id"], "name": p["name"], "ordinal": p["ordinal"],
+            "is_new": p["is_new"], "is_last": p["is_last"],
+            **s,
+            "elect": _needed(ELECT_PCT, s["votes"], expected, remaining),
+            "keep": ({"kind": "last", "votes": None, "pct": None} if p["is_last"]
+                     else _needed(KEEP_PCT, s["votes"], expected, remaining)),
+        })
+    return {"rows": rows, "expected": expected, "collected": collected,
+            "remaining": remaining, "first_time_n": m.get("first_time_n", 0)}
 
 
 #%% HTML fragment (same markup as app/tracker_table.py; CSS lives in static/style.css)
@@ -299,7 +346,14 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
         f'<td colspan="{n + 2}"></td></tr>',
     ]
 
-    for r in rows:
+    n_post = sum(1 for r in rows if r.get("post"))
+    for i, r in enumerate(rows):
+        # Post-announcement ballots come last; a band row starts that section
+        if r.get("post") and not (i and rows[i - 1].get("post")):
+            body.append(
+                f'<tr class="band"><td class="stick">Post-Announcement Ballots ({n_post})</td>'
+                f'<td colspan="{n + 2}"></td></tr>'
+            )
         classes = " ".join(c for c, on in (("ft", r["first_time"]), ("ret", r.get("returning")), ("anon", r["anon"])) if on)
         tds = "".join(
             f'<td class="c {c["state"]}">{"x" if c["selected"] else ""}</td>' for c in r["cells"]

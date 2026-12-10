@@ -39,13 +39,13 @@ def year_summary(tables: dict[str, pd.DataFrame], year: int) -> dict:
     )
     by_player = by_player.sort_values(["vote_count", "player_name"], ascending=[False, True])
 
-    # Votes on each ballot (a ballot with no boxes ticked counts as 0)
+    # Votes on each ballot (a ballot with no boxes ticked counts as 0).
+    # Always list 0 through 10, even when no ballot had that many.
     per_ballot = yb.groupby("voter_id")["sel"].sum().astype(int)
-    distribution = (
-        per_ballot.value_counts()
-        .rename_axis("vote_count")
-        .reset_index(name="num_voters")
-        .sort_values("vote_count", ascending=False)
+    counts = per_ballot.value_counts()
+    sizes = sorted(set(range(0, 11)) | set(counts.index.astype(int)), reverse=True)
+    distribution = pd.DataFrame(
+        {"vote_count": sizes, "num_voters": [int(counts.get(n, 0)) for n in sizes]}
     )
 
     return {

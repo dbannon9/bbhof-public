@@ -47,6 +47,18 @@ table.data th{color:var(--muted);font-weight:600;background:var(--panel)}
 table.data .num{text-align:right}
 table.data tbody tr:hover{background:rgba(255,255,255,.04)}
 
+/* Summary statistics table: wide, so it scrolls sideways on small screens */
+.scroll-x{overflow-x:auto}
+table.data.stats th{vertical-align:bottom;font-size:12px;line-height:1.2}
+table.data.stats th.num{max-width:96px}
+table.data.stats td{white-space:nowrap}
+table.data .dim{font-style:italic;color:var(--muted)}
+table.data .yr{color:var(--muted);font-size:11px;margin-left:4px}
+table.data .yr.new{color:var(--new);font-weight:600}
+table.data .yr.last{color:var(--lose-text);font-weight:600}
+table.data td.net-pos{color:var(--gain)}
+table.data td.net-neg{color:var(--lose-text)}
+
 /* Players: search first, one column of results */
 .search-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:8px 0 16px}
 .search-bar .grow{flex:1;min-width:220px}
