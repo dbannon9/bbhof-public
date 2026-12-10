@@ -139,6 +139,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
 
     cur, prev = {}, {}
     color_ok, total_ok, anon_ballot_voters = {}, {}, set()
+    prev_anon_voters = set()  # voters whose ballot last year was anonymous
     for r in ballots.itertuples(index=False):
         key = (r.voter_id, r.player_id)
         if r.year == year:
@@ -149,6 +150,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 anon_ballot_voters.add(r.voter_id)
         else:
             prev[key] = _b(r.is_player_selected)
+            if _b(r.is_anonymous):
+                prev_anon_voters.add(r.voter_id)
 
     plist = []
     for p in players.itertuples(index=False):
@@ -194,7 +197,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                     ft_votes[pid] += int(sel)
 
             state = ""
-            if sel is not None and key in prev and not p["is_new"]:
+            # No gain/loss against an anonymous ballot from last year
+            if sel is not None and key in prev and not p["is_new"] and vid not in prev_anon_voters:
                 if (not prev[key]) and sel:
                     state = "gain"
                 elif prev[key] and (not sel):
