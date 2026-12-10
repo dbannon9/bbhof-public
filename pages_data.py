@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from tracker_table import _sort_text
+
 
 def selected(votes: pd.DataFrame) -> pd.Series:
     return votes["is_player_selected"].fillna(False).astype(bool)
@@ -90,7 +92,7 @@ def voters_with_pages(tables: dict[str, pd.DataFrame]) -> set:
 
 def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
     """Each named ballot the voter cast, newest year first, laid out like the admin
-    panel's ballot form: every player on that year's BBWAA ballot, A to Z by name,
+    panel's ballot form: every player on that year's BBWAA ballot, A to Z by last name,
     ticked or not.
 
     Each player also gets a change against the voter's ballot the year before, as on
@@ -100,6 +102,11 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
     ballots = _named(mine).sort_values("year", ascending=False)
     votes, bbwaa, players = tables["votes"], tables["bbwaa_ballots"], tables["players"]
     names = players.set_index("player_id")["player_name"]
+    # Each ballot lists players by last name, then first name (accents ignored)
+    sort_keys = {
+        r.player_id: tuple(_sort_text(x) for x in (r.player_last, r.player_first, r.player_name))
+        for r in players.itertuples(index=False)
+    }
     by_year = {int(b.year): b for b in mine.itertuples(index=False)}
 
     out = []
@@ -123,7 +130,7 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
         rows = sorted(
             ({"id": pid, "name": str(names.get(pid, "")), "selected": pid in picked,
               "change": change(pid)} for pid in on_ballot),
-            key=lambda r: r["name"],
+            key=lambda r: sort_keys.get(r["id"], ("", "", r["name"])),
         )
         out.append({
             "year": int(b.year),
