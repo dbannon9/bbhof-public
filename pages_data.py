@@ -91,19 +91,38 @@ def voters_with_pages(tables: dict[str, pd.DataFrame]) -> set:
 def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
     """Each named ballot the voter cast, newest year first, laid out like the admin
     panel's ballot form: every player on that year's BBWAA ballot, A to Z by name,
-    ticked or not."""
-    ballots = _named(tables["ballots"])
-    ballots = ballots.loc[ballots["voter_id"] == voter_id].sort_values("year", ascending=False)
+    ticked or not.
+
+    Each player also gets a change against the voter's ballot the year before, as on
+    the tracker: "gain" (ticked now, not then) or "lose" (ticked then, not now). Only
+    the year immediately before counts, and only when both ballots are named."""
+    mine = tables["ballots"].loc[tables["ballots"]["voter_id"] == voter_id]
+    ballots = _named(mine).sort_values("year", ascending=False)
     votes, bbwaa, players = tables["votes"], tables["bbwaa_ballots"], tables["players"]
     names = players.set_index("player_id")["player_name"]
+    by_year = {int(b.year): b for b in mine.itertuples(index=False)}
 
     out = []
     for b in ballots.itertuples(index=False):
         bv = votes.loc[votes["ballot_id"] == b.ballot_id]
         picked = set(bv.loc[selected(bv), "player_id"])
         on_ballot = set(bbwaa.loc[bbwaa["year"] == b.year, "player_id"]) | set(bv["player_id"])
+
+        # Last year's named ballot: player_id -> ticked, for players on both ballots
+        prev, last = {}, by_year.get(int(b.year) - 1)
+        if last is not None and not (pd.notna(last.is_anonymous) and bool(last.is_anonymous)):
+            lv = votes.loc[votes["ballot_id"] == last.ballot_id]
+            prev = dict(zip(lv["player_id"], selected(lv)))
+
+        def change(pid):
+            if pid not in prev:
+                return ""
+            now = pid in picked
+            return "gain" if now and not prev[pid] else "lose" if prev[pid] and not now else ""
+
         rows = sorted(
-            ({"id": pid, "name": str(names.get(pid, "")), "selected": pid in picked} for pid in on_ballot),
+            ({"id": pid, "name": str(names.get(pid, "")), "selected": pid in picked,
+              "change": change(pid)} for pid in on_ballot),
             key=lambda r: r["name"],
         )
         out.append({

@@ -153,8 +153,8 @@ def voter_chart(ballots: list[dict]) -> str:
     axis = dict(color="white", gridcolor="rgba(148,156,170,.25)", linecolor=GRID, zeroline=False)
     fig.update_layout(
         paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color="white"),
-        margin=dict(l=60, r=20, t=20, b=50), height=380,
-        xaxis=dict(axis, title="Year", dtick=1, range=[lo - 1, hi + 1]),
+        margin=dict(l=50, r=10, t=10, b=40), height=280,
+        xaxis=dict(axis, title="Year", dtick=1 if hi - lo <= 6 else 2, range=[lo - 1, hi + 1]),
         yaxis=dict(axis, title="Players Voted For", range=[0, 10.4], dtick=1),
     )
     return fig.to_html(full_html=False, include_plotlyjs="cdn",
