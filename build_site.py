@@ -6,6 +6,8 @@ Reads every table from Neon once, then writes:
   summary/<year>/index.html    vote totals and ballot sizes for each year
   players/index.html           all players, filterable by year
   players/<slug>/index.html    one player's voting history and chart
+  voters/index.html            all voters with a named ballot, filterable by year
+  voters/<slug>/index.html     one voter's votes per year (chart) and every ballot
 
 Database URL: the DATABASE_URL environment variable (set as a GitHub Actions
 secret). When it isn't set, it falls back to the Streamlit app's
@@ -33,8 +35,10 @@ import plotly.graph_objects as go
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy import create_engine
 
-from pages_data import player_history, total_ballots_by_year, year_summary
-from tracker_table import build_model, render_table, summary_stats, tracker_data
+from pages_data import (player_history, total_ballots_by_year, voter_ballots,
+                        voters_with_pages, year_summary)
+from tracker_table import (_ballot_link, _short_date, build_model, render_table,
+                           summary_stats, tracker_data)
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "_site"
@@ -94,16 +98,20 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", plain(name)).strip("-") or "player"
 
 
-def player_slugs(players: pd.DataFrame) -> dict:
-    """player_id -> url slug, unique even when two players share a name."""
+def make_slugs(df: pd.DataFrame, id_col: str, name_col: str) -> dict:
+    """id -> url slug, unique even when two people share a name."""
     slugs, seen = {}, set()
-    for p in players.sort_values("player_id").itertuples(index=False):
-        s = slugify(str(p.player_name))
+    for i, name in df.sort_values(id_col)[[id_col, name_col]].itertuples(index=False):
+        s = slugify(str(name))
         if s in seen:
-            s = f"{s}-{p.player_id}"
+            s = f"{s}-{i}"
         seen.add(s)
-        slugs[p.player_id] = s
+        slugs[i] = s
     return slugs
+
+
+def player_slugs(players: pd.DataFrame) -> dict:
+    return make_slugs(players, "player_id", "player_name")
 
 
 def history_chart(history: pd.DataFrame) -> str:
@@ -129,6 +137,30 @@ def history_chart(history: pd.DataFrame) -> str:
                        config={"displayModeBar": False, "responsive": True})
 
 
+def voter_chart(ballots: list[dict]) -> str:
+    """Players picked on each of the voter's named ballots. Years the voter didn't
+    vote (or voted anonymously) leave a gap in the line."""
+    counts = {b["year"]: b["count"] for b in ballots}
+    lo, hi = min(counts), max(counts)
+    xs = list(range(lo, hi + 1))
+    fig = go.Figure(
+        go.Scatter(
+            x=xs, y=[counts.get(y) for y in xs], mode="lines+markers",
+            line=dict(color=ACCENT), marker=dict(size=8), connectgaps=False,
+            hovertemplate="%{x}: %{y} votes<extra></extra>",
+        )
+    )
+    axis = dict(color="white", gridcolor="rgba(148,156,170,.25)", linecolor=GRID, zeroline=False)
+    fig.update_layout(
+        paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color="white"),
+        margin=dict(l=60, r=20, t=20, b=50), height=380,
+        xaxis=dict(axis, title="Year", dtick=1, range=[lo - 1, hi + 1]),
+        yaxis=dict(axis, title="Players Voted For", range=[0, 10.4], dtick=1),
+    )
+    return fig.to_html(full_html=False, include_plotlyjs="cdn",
+                       config={"displayModeBar": False, "responsive": True})
+
+
 #%% Build
 # --------------------------------------------------------------------------
 def main() -> None:
@@ -137,6 +169,9 @@ def main() -> None:
     latest = years[0]
     players = tables["players"]
     slugs = player_slugs(players)
+    voters = tables["voters"]
+    paged_voters = voters_with_pages(tables)  # voters with a named (non-anonymous) ballot
+    vslugs = make_slugs(voters.loc[voters["voter_id"].isin(paged_voters)], "voter_id", "voter_name")
     totals = total_ballots_by_year(tables["ballots"])  # one row per voter per year
 
     env = Environment(loader=FileSystemLoader(HERE / "templates"),
@@ -170,14 +205,18 @@ def main() -> None:
     as_of = f"{today:%B} {today.day}, {today.year}"
 
     # Tracker and summary, one page per year
+    changes = {}  # (player_id, year) -> gained/lost/net from that year's tracker, for player pages
     for year in years:
         model = build_model(tracker_data(tables, year), year)
+        for pl, st in zip(model["players"], model["stats"]):
+            changes[(pl["id"], year)] = {k: st[k] for k in ("gained", "lost", "net")}
         for rel in ([f"tracker/{year}", ""] if year == latest else [f"tracker/{year}"]):
             root = "../" * (rel.count("/") + 1) if rel else ""
             links = {pid: f"{root}players/{s}/" for pid, s in slugs.items()}
+            vlinks = {vid: f"{root}voters/{s}/" for vid, s in vslugs.items()}
             write(rel, "tracker.html", page="tracker", year=year,
                   expected=expected.get(year) if year == latest else None, collected=collected.get(year, 0),
-                  as_of=as_of if year == latest else None, table=render_table(model, links))
+                  as_of=as_of if year == latest else None, table=render_table(model, links, vlinks))
         write(f"summary/{year}", "summary.html", page="summary", year=year,
               s=year_summary(tables, year), slugs=slugs,
               stats=summary_stats(model, expected.get(year), collected.get(year, 0)),
@@ -191,6 +230,8 @@ def main() -> None:
         if p.player_id not in on_ballot.index:
             continue
         history = player_history(tables, p.player_id, totals)
+        for k in ("gained", "lost", "net"):
+            history[k] = [changes.get((p.player_id, int(y)), {}).get(k, 0) for y in history["year"]]
         write(f"players/{slugs[p.player_id]}", "player.html", page="players",
               name=p.player_name, history=history.to_dict("records"),
               chart=history_chart(history))
@@ -204,7 +245,28 @@ def main() -> None:
         "window.BBHOF_PLAYERS = " + json.dumps(search, ensure_ascii=False, default=int) + ";\n",
         encoding="utf-8")
 
-    print(f"Built {len(years)} years and {len(index_rows)} players into {OUT}")
+    # Voters: named ballots only; anonymous ballots never appear here
+    voter_rows = []
+    for v in voters.sort_values("voter_name", key=lambda s: s.map(plain)).itertuples(index=False):
+        if v.voter_id not in vslugs:
+            continue
+        ballots = voter_ballots(tables, v.voter_id)
+        for b in ballots:
+            b["link"] = _ballot_link(b["link"])
+            b["added"] = _short_date(b.pop("added_date"))
+            for r in b["players"]:
+                r["slug"] = slugs.get(r["id"])
+        write(f"voters/{vslugs[v.voter_id]}", "voter.html", page="voters",
+              name=v.voter_name, ballots=ballots, chart=voter_chart(ballots))
+        voter_rows.append({"name": v.voter_name, "slug": vslugs[v.voter_id],
+                           "years": [b["year"] for b in ballots]})
+    write("voters", "voters_index.html", page="voters", voters=voter_rows)
+    search = [[r["name"], r["slug"], min(r["years"]), max(r["years"])] for r in voter_rows]
+    (OUT / "static" / "voters.js").write_text(
+        "window.BBHOF_VOTERS = " + json.dumps(search, ensure_ascii=False, default=int) + ";\n",
+        encoding="utf-8")
+
+    print(f"Built {len(years)} years, {len(index_rows)} players and {len(voter_rows)} voters into {OUT}")
 
 
 if __name__ == "__main__":

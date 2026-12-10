@@ -13,6 +13,8 @@ Players), served by GitHub Pages. The admin panel stays in the Streamlit app.
 | Vote totals and ballot sizes per year (was Dashboard) | `/summary/<year>/` |
 | All players, filter by year or name | `/players/` |
 | One player's voting history and chart | `/players/<name>/` |
+| All voters with a public ballot, filter by year or name | `/voters/` |
+| One voter's votes per year (chart) and every public ballot | `/voters/<name>/` |
 
 Only rendered pages and totals are published. Anonymous voters are masked
 exactly as in the Streamlit tracker; no raw ballot or voter tables go out.

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Voters · {{ site_title }}{% endblock %}
+{% block content %}
+<h1>Voters</h1>
+<p class="note">Voters with at least one public ballot. Anonymous ballots are not included.</p>
+<div class="search-bar">
+  <label class="picker grow">Search all voters
+    <input id="q" type="search" placeholder="Type a voter's name" autocomplete="off" autofocus>
+  </label>
+  <label class="picker">Ballot Year
+    <select id="year">
+      <option value="">All Years</option>
+      {% for y in years %}<option value="{{ y }}" >{{ y }}</option>{% endfor %}
+    </select>
+  </label>
+</div>
+<p class="result-count" id="count"></p>
+<ul class="player-list" id="list">
+  {% for p in voters %}
+  <li data-years="{{ p.years | join(' ') }}"><a href="{{ p.slug }}/">
+    <span class="name">{{ p.name }}</span>
+    <span class="span">{% if p.years | length > 1 %}{{ p.years | min }}–{{ p.years | max }}{% else %}{{ p.years[0] }}{% endif %}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+<script>
+  const year = document.getElementById('year'), q = document.getElementById('q');
+  const items = [...document.querySelectorAll('#list li')], count = document.getElementById('count');
+  const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const names = items.map(li => plain(li.querySelector('.name').textContent));
+  q.addEventListener('input', filter);
+  year.addEventListener('change', () => { year.dataset.touched = '1'; filter(); });
+  q.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const first = items.find(li => !li.hidden); if (first) location.href = first.querySelector('a').href; }
+  });
+  function filter() {
+    const y = year.value, text = plain(q.value.trim());
+    let shown = 0;
+    items.forEach((li, i) => {
+      const ok = (!y || li.dataset.years.split(' ').includes(y)) && (!text || names[i].includes(text));
+      li.hidden = !ok; shown += ok;
+    });
+    count.textContent = shown === 0 ? 'No voters match.'
+      : `${shown} voter${shown === 1 ? '' : 's'}` + (y ? ` with a ${y} ballot` : '') + (text ? ' matching your search' : '');
+  }
+  filter();
+</script>
+{% endblock %}

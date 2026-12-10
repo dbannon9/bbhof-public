@@ -1,11 +1,14 @@
-// Search box on each player page: suggests players as you type.
-// window.BBHOF_PLAYERS ([name, slug, first year, last year]) comes from static/players.js,
-// which build_site.py writes. Player pages live at players/<slug>/, so siblings are ../<slug>/.
+// Search box on each player and voter page: suggests names as you type.
+// The list ([name, slug, first year, last year]) is window.BBHOF_PLAYERS (static/players.js)
+// or, when the input has data-list="BBHOF_VOTERS", window.BBHOF_VOTERS (static/voters.js);
+// build_site.py writes both. Pages live at <section>/<slug>/, so siblings are ../<slug>/.
 (function () {
   const q = document.getElementById('q'), box = document.getElementById('suggest');
-  if (!q || !box || !window.BBHOF_PLAYERS) return;
+  const list = q && window[q.dataset.list || 'BBHOF_PLAYERS'];
+  const noun = (q && q.dataset.noun) || 'players';
+  if (!q || !box || !list) return;
   const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const players = window.BBHOF_PLAYERS.map(([name, slug, first, last]) =>
+  const players = list.map(([name, slug, first, last]) =>
     ({ name, slug, span: first === last ? `${first}` : `${first}–${last}`, key: plain(name) }));
   let matches = [], active = 0;
 
@@ -24,7 +27,7 @@
       box.appendChild(li);
     });
     if (!matches.length && q.value.trim()) {
-      box.innerHTML = '<li class="none">No players match.</li>';
+      box.innerHTML = `<li class="none">No ${noun} match.</li>`;
     }
     const open = q.value.trim() !== '';
     box.hidden = !open;
