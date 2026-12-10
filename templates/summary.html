@@ -26,8 +26,7 @@
   <p class="note">
     {% if stats.expected is not none %}
       Expected ballots: <strong>{{ "{:,}".format(stats.expected) }}</strong> ·
-      Collected: <strong>{{ "{:,}".format(stats.collected) }}</strong> ·
-      Remaining: <strong>{{ "{:,}".format(stats.remaining) }}</strong>.
+      Collected: <strong>{{ "{:,}".format(stats.collected) }}</strong>.
       Votes needed are counted against all expected ballots.
     {% else %}
       No expected ballot count for {{ year }}, so the "needed" columns show a dash.
