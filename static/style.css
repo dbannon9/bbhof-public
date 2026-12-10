@@ -39,6 +39,7 @@ border:1px solid var(--border);border-radius:6px;padding:5px 8px;min-width:120px
 /* Two-column layout for summary and player pages */
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;align-items:start}
 .chart{min-width:0}
+section.narrow{max-width:420px}
 
 /* Plain data tables */
 table.data{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
