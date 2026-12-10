@@ -197,8 +197,9 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                     ft_votes[pid] += int(sel)
 
             state = ""
-            # No gain/loss against an anonymous ballot from last year
-            if sel is not None and key in prev and not p["is_new"] and vid not in prev_anon_voters:
+            # No gain/loss when either this year's or last year's ballot is anonymous
+            if (sel is not None and key in prev and not p["is_new"]
+                    and not is_anon and vid not in prev_anon_voters):
                 if (not prev[key]) and sel:
                     state = "gain"
                 elif prev[key] and (not sel):
