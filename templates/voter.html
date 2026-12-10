@@ -15,8 +15,8 @@
 </div>
 <p class="note">{{ ballots | length }} public ballot{{ '' if ballots | length == 1 else 's' }}
   {%- if ballots | length > 1 %}, {{ ballots[-1].year }}–{{ ballots[0].year }}{% else %} ({{ ballots[0].year }}){% endif %}</p>
-<h2>Votes by Year</h2>
-<section class="chart">{{ chart | safe }}</section>
+<div class="voter-cols">
+<div class="voter-ballots">
 <h2>Ballots</h2>
 {% for b in ballots %}
 <section class="ballot" id="y{{ b.year }}">
@@ -39,6 +39,12 @@
   </ul>
 </section>
 {% endfor %}
+</div>
+<aside class="voter-chart">
+  <h2>Votes by Year</h2>
+  <section class="chart">{{ chart | safe }}</section>
+</aside>
+</div>
 <script src="{{ root }}static/voters.js"></script>
 <script src="{{ root }}static/player-search.js"></script>
 {% endblock %}
