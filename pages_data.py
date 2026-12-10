@@ -74,3 +74,45 @@ def player_history(tables: dict[str, pd.DataFrame], player_id, totals: pd.DataFr
     h["total_ballots"] = h["total_ballots"].fillna(0).astype(int)
     h["percentage"] = h["vote_count"] / h["total_ballots"].where(h["total_ballots"] > 0) * 100
     return h.sort_values("year", ascending=False)
+
+
+#%% Voter history (one page per voter)
+# --------------------------------------------------------------------------
+def _named(ballots: pd.DataFrame) -> pd.DataFrame:
+    """Ballots that are not anonymous. Anonymous ballots never appear on voter pages."""
+    return ballots.loc[~ballots["is_anonymous"].fillna(False).astype(bool)]
+
+
+def voters_with_pages(tables: dict[str, pd.DataFrame]) -> set:
+    """Voters with at least one named (non-anonymous) ballot."""
+    return set(_named(tables["ballots"])["voter_id"])
+
+
+def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
+    """Each named ballot the voter cast, newest year first, laid out like the admin
+    panel's ballot form: every player on that year's BBWAA ballot, A to Z by name,
+    ticked or not."""
+    ballots = _named(tables["ballots"])
+    ballots = ballots.loc[ballots["voter_id"] == voter_id].sort_values("year", ascending=False)
+    votes, bbwaa, players = tables["votes"], tables["bbwaa_ballots"], tables["players"]
+    names = players.set_index("player_id")["player_name"]
+
+    out = []
+    for b in ballots.itertuples(index=False):
+        bv = votes.loc[votes["ballot_id"] == b.ballot_id]
+        picked = set(bv.loc[selected(bv), "player_id"])
+        on_ballot = set(bbwaa.loc[bbwaa["year"] == b.year, "player_id"]) | set(bv["player_id"])
+        rows = sorted(
+            ({"id": pid, "name": str(names.get(pid, "")), "selected": pid in picked} for pid in on_ballot),
+            key=lambda r: r["name"],
+        )
+        out.append({
+            "year": int(b.year),
+            "ballot_id": b.ballot_id,
+            "link": b.link_to_ballot,
+            "added_date": b.added_date,
+            "post": bool(b.is_post_announcement) if pd.notna(b.is_post_announcement) else False,
+            "count": len(picked),
+            "players": rows,
+        })
+    return out

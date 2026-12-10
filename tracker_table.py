@@ -210,6 +210,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
         rows.append(
             {
                 "label": label,
+                # Never link an anonymous row to a voter page
+                "vid": None if is_anon else vid,
                 "anon": is_anon,
                 # Never link an anonymous ballot: the link could reveal the voter
                 "link": "" if is_anon else _ballot_link(getattr(v, "link_to_ballot", None)),
@@ -298,10 +300,12 @@ LEGEND = (
 )
 
 
-def render_table(m: dict, player_links: dict | None = None) -> str:
-    """Legend + scrolling tracker table. player_links maps player_id -> href."""
+def render_table(m: dict, player_links: dict | None = None, voter_links: dict | None = None) -> str:
+    """Legend + scrolling tracker table. player_links maps player_id -> href,
+    voter_links voter_id -> href (anonymous rows are never linked)."""
     esc = html.escape
     player_links = player_links or {}
+    voter_links = voter_links or {}
     players, stats, rows = m["players"], m["stats"], m["rows"]
     n = len(players)
 
@@ -358,7 +362,9 @@ def render_table(m: dict, player_links: dict | None = None) -> str:
         tds = "".join(
             f'<td class="c {c["state"]}">{"x" if c["selected"] else ""}</td>' for c in r["cells"]
         )
-        name = f'<span class="vn">{esc(r["label"])}</span>'
+        vhref = voter_links.get(r.get("vid")) if not r["anon"] else None
+        name = (f'<a class="vn" href="{esc(vhref)}">{esc(r["label"])}</a>' if vhref
+                else f'<span class="vn">{esc(r["label"])}</span>')
         if r.get("link"):
             name += (f'<a class="bl" href="{esc(r["link"])}" target="_blank" '
                      f'rel="noopener noreferrer"><span class="bl-x">link to </span>ballot</a>')

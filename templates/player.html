@@ -16,15 +16,19 @@
 <div class="cols">
   <section>
     <table class="data">
-      <thead><tr><th>Year</th><th class="num">Total Votes</th><th class="num">Percentage of Ballots</th></tr></thead>
+      <thead><tr><th>Year</th><th class="num">Percentage of Ballots</th><th class="num">Total Votes</th>
+        <th class="num">Gained</th><th class="num">Lost</th><th class="num">Net +/-</th></tr></thead>
       <tbody>
       {% for h in history %}
         <tr>
           <td><a class="plink" href="{{ root }}tracker/{{ h.year }}/">{{ h.year }}</a></td>
-          <td class="num">{{ h.vote_count }}</td>
           {% if h.percentage == h.percentage %}
           <td class="num fill" style="--pct:{{ '%.1f' % h.percentage }}%">{{ '%.1f' % h.percentage }}%</td>
           {% else %}<td class="num"></td>{% endif %}
+          <td class="num">{{ h.vote_count }}</td>
+          <td class="num">{{ h.gained }}</td>
+          <td class="num">{{ h.lost }}</td>
+          <td class="num{% if h.net > 0 %} net-pos{% elif h.net < 0 %} net-neg{% endif %}">{{ '%+d' % h.net if h.net else 0 }}</td>
         </tr>
       {% endfor %}
       </tbody>

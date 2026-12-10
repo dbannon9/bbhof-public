@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} · {{ site_title }}{% endblock %}
+{% block content %}
+<div class="search-bar player-search">
+  <label class="picker grow">Search all voters
+    <input id="q" type="search" placeholder="Type a voter's name" autocomplete="off"
+           role="combobox" aria-expanded="false" aria-controls="suggest"
+           data-list="BBHOF_VOTERS" data-noun="voters">
+  </label>
+  <ul id="suggest" class="suggest" role="listbox" hidden></ul>
+</div>
+<div class="page-head">
+  <h1>{{ name }}</h1>
+  <a class="back" href="{{ root }}voters/">All voters</a>
+</div>
+<p class="note">{{ ballots | length }} public ballot{{ '' if ballots | length == 1 else 's' }}
+  {%- if ballots | length > 1 %}, {{ ballots[-1].year }}–{{ ballots[0].year }}{% else %} ({{ ballots[0].year }}){% endif %}</p>
+<h2>Votes by Year</h2>
+<section class="chart">{{ chart | safe }}</section>
+<h2>Ballots</h2>
+{% for b in ballots %}
+<section class="ballot" id="y{{ b.year }}">
+  <div class="ballot-head">
+    <h3><a class="plink" href="{{ root }}tracker/{{ b.year }}/">{{ b.year }} BBWAA Ballot</a></h3>
+    <span class="ballot-meta">
+      {{ b.count }} vote{{ '' if b.count == 1 else 's' }}
+      {%- if b.added %} · added {{ b.added }}{% endif %}
+      {%- if b.post %} · post-announcement{% endif %}
+      {%- if b.link %} · <a href="{{ b.link }}" target="_blank" rel="noopener noreferrer">link to ballot</a>{% endif %}
+    </span>
+  </div>
+  <ul class="ballot-grid">
+    {% for p in b.players %}
+    <li class="{{ 'on' if p.selected else '' }}">
+      <span class="box" role="img" aria-label="{{ 'voted for' if p.selected else 'not voted for' }}">{% if p.selected %}✓{% endif %}</span>
+      {% if p.slug %}<a href="{{ root }}players/{{ p.slug }}/">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+<script src="{{ root }}static/voters.js"></script>
+<script src="{{ root }}static/player-search.js"></script>
+{% endblock %}
