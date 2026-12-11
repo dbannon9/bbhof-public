@@ -117,12 +117,12 @@ def player_slugs(players: pd.DataFrame) -> dict:
 # Lines the player chart can show: (key, label, color, history column, shown at first).
 # The picker above the chart turns each one on or off (static/chart-lines.js).
 CHART_LINES = [
-    ("total", "Total Ballots", "#ff4d5e", "off_pct", True),
+    ("total", "Total Ballots", "#ffffff", "off_pct", True),
     ("public", "Public Ballots", "#4d9bff", "percentage", True),
     ("first", "First Time Voters", "#2ec4b6", "ft_pct", False),
     ("anon", "Anonymous Ballots", "#b57cff", "anon_pct", False),
     ("pre", "Pre-Announcement Ballots", "#ffd60a", "pre_pct", False),
-    ("post", "Post-Announcement Ballots", "#ff9f1c", "post_pct", False),
+    ("post", "Post-Announcement Ballots", "#ff4d5e", "post_pct", False),
 ]
 
 
