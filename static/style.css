@@ -183,3 +183,14 @@ display:inline-flex;align-items:center;justify-content:center;font-size:12px;lin
 .legend-note{color:var(--muted);font-size:12px;margin:6px 0 0}
 .legend-note .gain{color:var(--gain);font-weight:600}
 .legend-note .lose{color:var(--lose-text);font-weight:600}
+
+/* Player page: line picker above the chart */
+.line-picker{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:0;border:0}
+.line-picker legend{color:var(--muted);font-size:12px;padding:0;margin-bottom:4px}
+.line-opt{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;
+padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--muted);user-select:none}
+.line-opt input{position:absolute;opacity:0;pointer-events:none}
+.line-opt i{width:12px;height:12px;border-radius:50%;border:2px solid var(--c);flex:none}
+.line-opt:has(input:checked){color:var(--text);border-color:var(--c)}
+.line-opt:has(input:checked) i{background:var(--c)}
+.line-opt:has(input:focus-visible){outline:2px solid var(--c);outline-offset:2px}

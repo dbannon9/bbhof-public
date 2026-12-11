@@ -46,7 +46,7 @@
       {% endif %}
       <th class="num">% of public ballots</th>
       <th class="num">Public votes</th>
-      <th class="num">% of first-time voters ({{ stats.first_time_n }})</th>
+      <th class="num">% of first-time voters{% if stats.first_time_n is not none %} ({{ stats.first_time_n }}){% endif %}</th>
       <th class="num">Gained votes</th>
       <th class="num">Lost votes</th>
       <th class="num">Net +/-</th>
@@ -70,7 +70,8 @@
         {% endif %}
         <td class="num fill" style="--pct:{{ '%.1f' % r.pct }}%">{{ '%.1f' % r.pct }}%</td>
         <td class="num">{{ r.votes }}</td>
-        <td class="num fill" style="--pct:{{ '%.1f' % r.ft_pct }}%">{{ '%.1f' % r.ft_pct }}%</td>
+        {% if r.ft_pct is not none %}<td class="num fill" style="--pct:{{ '%.1f' % r.ft_pct }}%">{{ '%.1f' % r.ft_pct }}%</td>
+        {% else %}<td class="num"></td>{% endif %}
         <td class="num">{{ r.gained }}</td>
         <td class="num">{{ r.lost }}</td>
         <td class="num{% if r.net > 0 %} net-pos{% elif r.net < 0 %} net-neg{% endif %}">{{ '%+d' % r.net if r.net else 0 }}</td>

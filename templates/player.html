@@ -43,8 +43,12 @@
       </tbody>
     </table>
   </section>
-  <section class="chart">{{ chart | safe }}</section>
+  <section class="chart">
+    {% include "_line_picker.html" %}
+    {{ chart | safe }}
+  </section>
 </div>
 <script src="{{ root }}static/players.js"></script>
 <script src="{{ root }}static/player-search.js"></script>
+<script src="{{ root }}static/chart-lines.js"></script>
 {% endblock %}

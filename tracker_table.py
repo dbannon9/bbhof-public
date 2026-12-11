@@ -131,7 +131,17 @@ def _ordinal(n: int) -> str:
     return f"{n}{suffix}"
 
 
-def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
+def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: int | None = None,
+                split_from: int | None = None) -> dict:
+    """first_tracked_year: the earliest year with any ballots. Nobody is a first-time
+    voter that year (tracking started then; it wasn't everyone's first vote), so its
+    first-time stats are blank (None).
+
+    split_from: the earliest year with any post-announcement ballot. Before it there
+    is no pre/post split, so pre_pct and post_pct are blank (None).
+    """
+    track_ft = first_tracked_year is None or year != first_tracked_year
+    has_split = split_from is not None and year >= split_from
     players = data["players"]
     ballots = data["ballots"]
     voters = data["voters"]
@@ -172,6 +182,10 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
     on_ballot = {p["id"]: 0 for p in plist}
     ft_votes = {p["id"]: 0 for p in plist}
     ft_n = 0
+    # Votes and ballot counts for the player-page chart's groups
+    groups = ("anon", "pre", "post")
+    g_votes = {g: {p["id"]: 0 for p in plist} for g in groups}
+    g_n = dict.fromkeys(groups, 0)
 
     for v in voters.itertuples(index=False):
         vid = v.voter_id
@@ -182,8 +196,12 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
         else:
             label = str(v.name)
 
-        first_time = vid not in earlier
+        first_time = track_ft and vid not in earlier
         ft_n += first_time
+        is_post = _b(getattr(v, "is_post_announcement", None))
+        in_groups = [g for g, on in (("anon", is_anon), ("pre", not is_post), ("post", is_post)) if on]
+        for g in in_groups:
+            g_n[g] += 1
         cells = []
         for p in plist:
             pid = p["id"]
@@ -194,6 +212,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
                 votes[pid] += int(sel)
                 if first_time:
                     ft_votes[pid] += int(sel)
+                for g in in_groups:
+                    g_votes[g][pid] += int(sel)
 
             state = ""
             # No gain/loss when either this year's or last year's ballot is anonymous
@@ -229,17 +249,28 @@ def build_model(data: dict[str, pd.DataFrame], year: int) -> dict:
     for p in plist:
         pid = p["id"]
         pct = votes[pid] / on_ballot[pid] * 100 if on_ballot[pid] else 0.0
+
+        def group_pct(g):
+            if not g_n[g] or (g in ("pre", "post") and not has_split):
+                return None
+            return g_votes[g][pid] / g_n[g] * 100
+
         stats.append(
             {
                 "votes": votes[pid],
                 "pct": pct,
-                "ft_pct": ft_votes[pid] / ft_n * 100 if ft_n else 0.0,
+                # None (blank) in the first tracked year
+                "ft_pct": (ft_votes[pid] / ft_n * 100 if ft_n else 0.0) if track_ft else None,
+                "anon_pct": group_pct("anon"),
+                "pre_pct": group_pct("pre"),
+                "post_pct": group_pct("post"),
                 "gained": gained[pid],
                 "lost": lost[pid],
                 "net": gained[pid] - lost[pid],
             }
         )
-    return {"year": year, "players": plist, "stats": stats, "rows": rows, "first_time_n": ft_n}
+    return {"year": year, "players": plist, "stats": stats, "rows": rows,
+            "first_time_n": ft_n if track_ft else None}
 
 
 #%% Summary statistics (the tracker's stat rows, one row per player, for the summary page)
@@ -284,7 +315,7 @@ def summary_stats(m: dict, expected: int | None, collected: int) -> dict:
                      else _needed(KEEP_PCT, s["votes"], expected, remaining)),
         })
     return {"rows": rows, "expected": expected, "collected": collected,
-            "remaining": remaining, "first_time_n": m.get("first_time_n", 0)}
+            "remaining": remaining, "first_time_n": m.get("first_time_n")}
 
 
 #%% HTML fragment (same markup as app/tracker_table.py; CSS lives in static/style.css)
@@ -351,8 +382,8 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
     body = official + [
         stat_row("% of public ballots", lambda s: pct_cell(s["pct"])),
         stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
-        stat_row(f'% of first-time voters ({m.get("first_time_n", 0)})',
-                 lambda s: pct_cell(s["ft_pct"])),
+        stat_row("% of first-time voters" + (f' ({m["first_time_n"]})' if m.get("first_time_n") is not None else ""),
+                 lambda s: maybe_pct(s["ft_pct"])),
         stat_row("Gained votes", lambda s: f'<td class="c">{s["gained"]}</td>'),
         stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"]}</td>'),
         stat_row("Net +/-", net_cell),
