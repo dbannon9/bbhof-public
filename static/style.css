@@ -157,8 +157,11 @@ padding-bottom:6px;border-bottom:2px solid var(--accent)}
 .ballot-head h3{margin:0;font-size:16px}
 .ballot-meta{color:var(--muted);font-size:13px}
 .ballot-meta a{color:var(--muted)}
-.ballot-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px}
-@media (max-width:640px){.ballot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Filled column by column: down the left, then the center, then the right.
+   --r3/--r2 (rows for 3/2 columns) are set on each list in voter.html */
+.ballot-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+grid-template-rows:repeat(var(--r3),auto);grid-auto-flow:column;gap:6px 12px}
+@media (max-width:640px){.ballot-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--r2),auto)}}
 .ballot-grid li{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted)}
 .ballot-grid li.on{color:var(--text);font-weight:600}
 .ballot-grid a{text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
