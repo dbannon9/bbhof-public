@@ -53,7 +53,7 @@
     <tbody>
     {% for r in stats.rows | sort(attribute='votes', reverse=True) %}
       <tr>
-        <td><a class="plink" href="{{ root }}players/{{ slugs[r.id] }}/">{{ r.name }}</a>
+        <td><a class="plink" href="{{ root }}players/{{ slugs[r.id] }}/" target="_blank" rel="noopener">{{ r.name }}</a>
           <span class="yr{% if r.is_new %} new{% elif r.is_last %} last{% endif %}">{{ r.ordinal }}</span></td>
         <td class="num fill" style="--pct:{{ '%.1f' % r.pct }}%">{{ '%.1f' % r.pct }}%</td>
         <td class="num">{{ r.votes }}</td>
