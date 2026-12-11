@@ -1,4 +1,4 @@
-// Player page: the checkboxes above the chart show or hide its lines.
+// Player and voter pages: the checkboxes above the chart show or hide its lines.
 // Every line is already in the chart, so this only toggles visibility.
 (function () {
   var picker = document.querySelector(".line-picker");

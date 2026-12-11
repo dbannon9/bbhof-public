@@ -154,27 +154,38 @@ def history_chart(history: pd.DataFrame) -> str:
                        config={"displayModeBar": False, "responsive": True})
 
 
+# Lines the voter chart can show: (key, label, color, ballot field, shown at first)
+VOTER_CHART_LINES = [
+    ("total", "Total Votes", "#ffffff", "count", True),
+    ("adds", "Adds", "#4ade80", "adds", False),      # tracker's gain green
+    ("drops", "Drops", "#f87171", "drops", False),   # tracker's lost-vote red (text shade)
+    ("firsts", "First Year Selections", "#2ec4b6", "firsts", False),
+]
+
+
 def voter_chart(ballots: list[dict]) -> str:
-    """Players picked on each of the voter's named ballots. Years the voter didn't
-    vote (or voted anonymously) leave a gap in the line."""
-    counts = {b["year"]: b["count"] for b in ballots}
-    lo, hi = min(counts), max(counts)
+    """One line per VOTER_CHART_LINES entry, all drawn up front. Years the voter
+    didn't vote (or voted anonymously) leave a gap; so do adds/drops in a year with
+    no named ballot the year before."""
+    by_year = {b["year"]: b for b in ballots}
+    lo, hi = min(by_year), max(by_year)
     xs = list(range(lo, hi + 1))
-    fig = go.Figure(
-        go.Scatter(
-            x=xs, y=[counts.get(y) for y in xs], mode="lines+markers",
-            line=dict(color=ACCENT), marker=dict(size=8), connectgaps=False,
-            hovertemplate="%{x}: %{y} votes<extra></extra>",
-        )
-    )
+    fig = go.Figure()
+    for key, label, color, field, on in VOTER_CHART_LINES:
+        fig.add_trace(go.Scatter(
+            x=xs, y=[by_year[y][field] if y in by_year else None for y in xs],
+            mode="lines+markers", name=label, meta=key, visible=True if on else False,
+            line=dict(color=color, width=2.5), marker=dict(size=7), connectgaps=False,
+            hovertemplate=f"{label}<br>%{{x}}: %{{y}}<extra></extra>",
+        ))
     axis = dict(color="white", gridcolor="rgba(148,156,170,.25)", linecolor=GRID, zeroline=False)
     fig.update_layout(
         paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color="white"),
-        margin=dict(l=50, r=10, t=10, b=40), height=280,
+        margin=dict(l=50, r=10, t=10, b=40), height=280, showlegend=False,
         xaxis=dict(axis, title="Year", dtick=1 if hi - lo <= 6 else 2, range=[lo - 1, hi + 1]),
-        yaxis=dict(axis, title="Players Voted For", range=[0, 10.4], dtick=1),
+        yaxis=dict(axis, title="Players", range=[-0.3, 10.4], dtick=1),
     )
-    return fig.to_html(full_html=False, include_plotlyjs="cdn",
+    return fig.to_html(full_html=False, include_plotlyjs="cdn", div_id="history-chart",
                        config={"displayModeBar": False, "responsive": True})
 
 
@@ -299,7 +310,8 @@ def main() -> None:
             for r in b["players"]:
                 r["slug"] = slugs.get(r["id"])
         write(f"voters/{vslugs[v.voter_id]}", "voter.html", page="voters",
-              name=v.voter_name, ballots=ballots, chart=voter_chart(ballots))
+              name=v.voter_name, ballots=ballots, chart=voter_chart(ballots),
+              chart_lines=VOTER_CHART_LINES)
         voter_rows.append({"name": v.voter_name, "slug": vslugs[v.voter_id],
                            "years": [b["year"] for b in ballots]})
     write("voters", "voters_index.html", page="voters", voters=voter_rows)

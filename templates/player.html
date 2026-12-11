@@ -44,13 +44,7 @@
     </table>
   </section>
   <section class="chart">
-    <fieldset class="line-picker" aria-label="Lines on the chart">
-      <legend>Show lines for</legend>
-      {% for key, label, color, col, on in chart_lines %}
-      <label class="line-opt" style="--c:{{ color }}">
-        <input type="checkbox" value="{{ key }}"{% if on %} checked{% endif %}><i></i>{{ label }}</label>
-      {% endfor %}
-    </fieldset>
+    {% include "_line_picker.html" %}
     {{ chart | safe }}
   </section>
 </div>

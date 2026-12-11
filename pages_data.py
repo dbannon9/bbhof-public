@@ -126,6 +126,7 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
     ballots = _named(mine).sort_values("year", ascending=False)
     votes, bbwaa, players = tables["votes"], tables["bbwaa_ballots"], tables["players"]
     names = players.set_index("player_id")["player_name"]
+    first_year = players.set_index("player_id")["first_year_on_ballot"]
     # Each ballot lists players by last name, then first name (accents ignored)
     sort_keys = {
         r.player_id: tuple(_sort_text(x) for x in (r.player_last, r.player_first, r.player_name))
@@ -141,7 +142,8 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
 
         # Last year's named ballot: player_id -> ticked, for players on both ballots
         prev, last = {}, by_year.get(int(b.year) - 1)
-        if last is not None and not (pd.notna(last.is_anonymous) and bool(last.is_anonymous)):
+        has_prev = last is not None and not (pd.notna(last.is_anonymous) and bool(last.is_anonymous))
+        if has_prev:
             lv = votes.loc[votes["ballot_id"] == last.ballot_id]
             prev = dict(zip(lv["player_id"], selected(lv)))
 
@@ -163,6 +165,12 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
             "added_date": b.added_date,
             "post": bool(b.is_post_announcement) if pd.notna(b.is_post_announcement) else False,
             "count": len(picked),
+            # Chart lines: adds/drops vs last year's named ballot (None when there isn't one),
+            # and picks of players in their first year on the ballot
+            "adds": sum(r["change"] == "gain" for r in rows) if has_prev else None,
+            "drops": sum(r["change"] == "lose" for r in rows) if has_prev else None,
+            "firsts": sum(1 for pid in picked
+                          if pd.notna(first_year.get(pid)) and int(first_year.get(pid)) == int(b.year)),
             "players": rows,
         })
     return out
