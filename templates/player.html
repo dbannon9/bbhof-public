@@ -21,7 +21,7 @@
       <tbody>
       {% for h in history %}
         <tr>
-          <td><a class="plink" href="{{ root }}tracker/{{ h.year }}/">{{ h.year }}</a></td>
+          <td><a class="plink" href="{{ root }}tracker/{{ h.year }}/" target="_blank" rel="noopener">{{ h.year }}</a></td>
           {% if h.percentage == h.percentage %}
           <td class="num fill" style="--pct:{{ '%.1f' % h.percentage }}%">{{ '%.1f' % h.percentage }}%</td>
           {% else %}<td class="num"></td>{% endif %}
