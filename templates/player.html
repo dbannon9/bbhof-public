@@ -43,8 +43,18 @@
       </tbody>
     </table>
   </section>
-  <section class="chart">{{ chart | safe }}</section>
+  <section class="chart">
+    <fieldset class="line-picker" aria-label="Lines on the chart">
+      <legend>Show lines for</legend>
+      {% for key, label, color, col, on in chart_lines %}
+      <label class="line-opt" style="--c:{{ color }}">
+        <input type="checkbox" value="{{ key }}"{% if on %} checked{% endif %}><i></i>{{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    {{ chart | safe }}
+  </section>
 </div>
 <script src="{{ root }}static/players.js"></script>
 <script src="{{ root }}static/player-search.js"></script>
+<script src="{{ root }}static/chart-lines.js"></script>
 {% endblock %}

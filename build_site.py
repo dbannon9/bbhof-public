@@ -114,26 +114,43 @@ def player_slugs(players: pd.DataFrame) -> dict:
     return make_slugs(players, "player_id", "player_name")
 
 
+# Lines the player chart can show: (key, label, color, history column, shown at first).
+# The picker above the chart turns each one on or off (static/chart-lines.js).
+CHART_LINES = [
+    ("total", "Total Ballots", "#ff4d5e", "off_pct", True),
+    ("public", "Public Ballots", "#4d9bff", "percentage", True),
+    ("first", "First Time Voters", "#2ec4b6", "ft_pct", False),
+    ("anon", "Anonymous Ballots", "#b57cff", "anon_pct", False),
+    ("pre", "Pre-Announcement Ballots", "#ffd60a", "pre_pct", False),
+    ("post", "Post-Announcement Ballots", "#ff9f1c", "post_pct", False),
+]
+
+
 def history_chart(history: pd.DataFrame) -> str:
+    """One line per group in CHART_LINES, all drawn up front. A year with no number
+    for a group (no official totals yet, first tracked year, no pre/post split,
+    no anonymous ballots) leaves a gap in that line."""
     data = history.sort_values("year")
-    fig = go.Figure(
-        go.Scatter(
-            x=data["year"], y=data["percentage"], mode="lines+markers",
-            line=dict(color=ACCENT), marker=dict(size=8),
-            hovertemplate="%{x}: %{y:.1f}%<extra></extra>",
-        )
-    )
-    fig.add_hline(y=75, line=dict(color=ACCENT, dash="dash"),
+    fig = go.Figure()
+    for key, label, color, col, on in CHART_LINES:
+        ys = [None if v is None or v != v else float(v) for v in data[col]]
+        fig.add_trace(go.Scatter(
+            x=data["year"], y=ys, mode="lines+markers", name=label, meta=key,
+            visible=True if on else False, connectgaps=False,
+            line=dict(color=color, width=2.5), marker=dict(size=7),
+            hovertemplate=f"{label}<br>%{{x}}: %{{y:.1f}}%<extra></extra>",
+        ))
+    fig.add_hline(y=75, line=dict(color=GRID, dash="dash"),
                   annotation_text="75% to be elected", annotation_font_color="white")
     axis = dict(color="white", gridcolor="rgba(148,156,170,.25)", linecolor=GRID, zeroline=False)
     fig.update_layout(
         paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color="white"),
-        margin=dict(l=60, r=20, t=20, b=50), height=380,
+        margin=dict(l=60, r=20, t=20, b=50), height=380, showlegend=False,
         xaxis=dict(axis, title="Year", dtick=1,
                    range=[data["year"].min() - 1, data["year"].max() + 1]),
-        yaxis=dict(axis, title="Percentage of Ballots", range=[0, 100], dtick=25, ticksuffix="%"),
+        yaxis=dict(axis, title="Percentage of Ballots", range=[0, 102], dtick=25, ticksuffix="%"),
     )
-    return fig.to_html(full_html=False, include_plotlyjs="cdn",
+    return fig.to_html(full_html=False, include_plotlyjs="cdn", div_id="history-chart",
                        config={"displayModeBar": False, "responsive": True})
 
 
@@ -207,17 +224,23 @@ def main() -> None:
     # Official BBWAA results, for years where they are filled in
     official_n, official_votes = official_results(tables)
 
+    # First tracked year (no first-time voter stats) and first year with a pre/post split
+    first_tracked_year = int(tables["ballots"]["year"].min())
+    post = tables["ballots"].loc[tables["ballots"]["is_post_announcement"].fillna(False).astype(bool), "year"]
+    split_from = int(post.min()) if len(post) else None
+
     # Tracker and summary, one page per year
     changes = {}  # (player_id, year) -> gained/lost/net from that year's tracker, for player pages
     for year in years:
-        model = build_model(tracker_data(tables, year), year)
+        model = build_model(tracker_data(tables, year), year, first_tracked_year, split_from)
         model["official_n"] = official_n.get(year)
         for pl, st in zip(model["players"], model["stats"]):
             v = official_votes.get((pl["id"], year)) if model["official_n"] else None
             st["off_votes"] = v
             st["off_pct"] = v / model["official_n"] * 100 if v is not None else None
         for pl, st in zip(model["players"], model["stats"]):
-            changes[(pl["id"], year)] = {k: st[k] for k in ("gained", "lost", "net")}
+            changes[(pl["id"], year)] = {
+                k: st[k] for k in ("gained", "lost", "net", "ft_pct", "anon_pct", "pre_pct", "post_pct")}
         for rel in ([f"tracker/{year}", ""] if year == latest else [f"tracker/{year}"]):
             root = "../" * (rel.count("/") + 1) if rel else ""
             links = {pid: f"{root}players/{s}/" for pid, s in slugs.items()}
@@ -241,6 +264,9 @@ def main() -> None:
         history = player_history(tables, p.player_id, totals)
         for k in ("gained", "lost", "net"):
             history[k] = [changes.get((p.player_id, int(y)), {}).get(k, 0) for y in history["year"]]
+        for k in ("ft_pct", "anon_pct", "pre_pct", "post_pct"):  # chart lines; None = gap
+            history[k] = pd.Series([changes.get((p.player_id, int(y)), {}).get(k) for y in history["year"]],
+                                   index=history.index, dtype=object)
         # Object columns, so a missing number stays None instead of becoming NaN
         off = [official_votes.get((p.player_id, int(y))) for y in history["year"]]
         history["off_votes"] = pd.Series(off, index=history.index, dtype=object)
@@ -250,7 +276,7 @@ def main() -> None:
         write(f"players/{slugs[p.player_id]}", "player.html", page="players",
               name=p.player_name, history=history.to_dict("records"),
               show_official=any(v is not None for v in off),
-              chart=history_chart(history))
+              chart=history_chart(history), chart_lines=CHART_LINES)
         index_rows.append({"name": p.player_name, "slug": slugs[p.player_id],
                            "years": on_ballot[p.player_id]})
     write("players", "players_index.html", page="players", players=index_rows)
