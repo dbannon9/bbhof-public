@@ -42,8 +42,8 @@
 </div>
 <aside class="voter-chart">
   <h2>Votes by Year</h2>
-  {% include "_line_picker.html" %}
   <section class="chart">{{ chart | safe }}</section>
+  {% include "_line_picker.html" %}
   <p class="legend-note"><span class="gain">Green</span>: gained vote (not picked the year before).
     <span class="lose">Red</span>: lost vote (picked the year before).</p>
 </aside>
