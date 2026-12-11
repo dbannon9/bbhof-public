@@ -21,7 +21,7 @@
 {% for b in ballots %}
 <section class="ballot" id="y{{ b.year }}">
   <div class="ballot-head">
-    <h3><a class="plink" href="{{ root }}tracker/{{ b.year }}/">{{ b.year }} BBWAA Ballot</a></h3>
+    <h3><a class="plink" href="{{ root }}tracker/{{ b.year }}/" target="_blank" rel="noopener">{{ b.year }} BBWAA Ballot</a></h3>
     <span class="ballot-meta">
       {{ b.count }} vote{{ '' if b.count == 1 else 's' }}
       {%- if b.added %} · added {{ b.added }}{% endif %}

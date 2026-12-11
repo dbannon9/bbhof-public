@@ -58,6 +58,30 @@ def year_summary(tables: dict[str, pd.DataFrame], year: int) -> dict:
     }
 
 
+#%% Official BBWAA results (ballot_year.total_ballots, bbwaa_ballots.total_votes)
+# --------------------------------------------------------------------------
+def official_results(tables: dict[str, pd.DataFrame]) -> tuple[dict, dict]:
+    """(year -> total ballots cast, (player_id, year) -> total votes).
+
+    A year is in the first dict only when its total ballots and at least one
+    player's total votes are filled in; otherwise the site shows no official
+    rows or columns for it. A player missing total votes in such a year shows blank.
+    """
+    bb = tables["bbwaa_ballots"]
+    votes = {
+        (r.player_id, int(r.year)): int(r.total_votes)
+        for r in bb.reindex(columns=["player_id", "year", "total_votes"]).itertuples(index=False)
+        if pd.notna(r.total_votes)
+    }
+    years_with_votes = {y for _, y in votes}
+    ballots = {
+        int(r.year): int(r.total_ballots)
+        for r in tables["ballot_year"].reindex(columns=["year", "total_ballots"]).itertuples(index=False)
+        if pd.notna(r.total_ballots) and int(r.year) in years_with_votes and int(r.total_ballots) > 0
+    }
+    return ballots, {k: v for k, v in votes.items() if k[1] in ballots}
+
+
 #%% Player history (app/pages/player-page.py, one page per player)
 # --------------------------------------------------------------------------
 def total_ballots_by_year(ballots: pd.DataFrame) -> pd.DataFrame:

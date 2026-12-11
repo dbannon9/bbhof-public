@@ -6,7 +6,8 @@
   {% with section = 'tracker' %}{% include "_year_picker.html" %}{% endwith %}
   <div class="counts">
     {% if expected %}<p class="expected">Expected number of ballots: <strong>{{ "{:,}".format(expected) }}</strong></p>{% endif %}
-    <p class="expected">Ballots collected{% if as_of %} as of {{ as_of }}{% endif %}: <strong>{{ "{:,}".format(collected) }}</strong></p>
+    {% if official_n %}<p class="expected">Total Ballot Count: <strong>{{ "{:,}".format(official_n) }}</strong></p>{% endif %}
+    <p class="expected">Public Ballot Count{% if as_of %} as of {{ as_of }}{% endif %}: <strong>{{ "{:,}".format(collected) }}</strong></p>
   </div>
 </div>
 {{ table | safe }}

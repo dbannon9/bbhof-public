@@ -315,7 +315,7 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
         name = esc(p["name"])
         href = player_links.get(p["id"])
         if href:
-            name = f'<a href="{esc(href)}">{name}</a>'
+            name = f'<a href="{esc(href)}" target="_blank" rel="noopener">{name}</a>'
         head.append(
             f'<th class="{cls}"><span class="ln">{name}</span>'
             f'<span class="yr">{p["ordinal"]}</span></th>'
@@ -338,7 +338,17 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
             f'var(--bar) {v:.1f}%,transparent {v:.1f}%)">{v:.1f}%</td>'
         )
 
-    body = [
+    def maybe_pct(v):
+        return pct_cell(v) if v is not None else '<td class="c"></td>'
+
+    official = []
+    if m.get("official_n"):
+        official = [
+            stat_row("% of all ballots", lambda s: maybe_pct(s.get("off_pct"))),
+            stat_row("Total votes", lambda s: f'<td class="c">{"" if s.get("off_votes") is None else s["off_votes"]}</td>'),
+        ]
+
+    body = official + [
         stat_row("% of public ballots", lambda s: pct_cell(s["pct"])),
         stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
         stat_row(f'% of first-time voters ({m.get("first_time_n", 0)})',
@@ -363,7 +373,7 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
             f'<td class="c {c["state"]}">{"x" if c["selected"] else ""}</td>' for c in r["cells"]
         )
         vhref = voter_links.get(r.get("vid")) if not r["anon"] else None
-        name = (f'<a class="vn" href="{esc(vhref)}">{esc(r["label"])}</a>' if vhref
+        name = (f'<a class="vn" href="{esc(vhref)}" target="_blank" rel="noopener">{esc(r["label"])}</a>' if vhref
                 else f'<span class="vn">{esc(r["label"])}</span>')
         if r.get("link"):
             name += (f'<a class="bl" href="{esc(r["link"])}" target="_blank" '
