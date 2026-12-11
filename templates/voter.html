@@ -29,7 +29,8 @@
       {%- if b.link %} · <a href="{{ b.link }}" target="_blank" rel="noopener noreferrer">link to ballot</a>{% endif %}
     </span>
   </div>
-  <ul class="ballot-grid">
+  {% set n = b.players | length %}
+  <ul class="ballot-grid" style="--r3:{{ [(n + 2) // 3, 1] | max }};--r2:{{ [(n + 1) // 2, 1] | max }}">
     {% for p in b.players %}
     <li class="{{ 'on' if p.selected else '' }} {{ p.change }}"{% if p.change %} title="{{ 'Gained vote: not picked the year before' if p.change == 'gain' else 'Lost vote: picked the year before' }}"{% endif %}>
       <span class="box" role="img" aria-label="{{ 'voted for' if p.selected else 'not voted for' }}">{% if p.selected %}✓{% endif %}</span>
