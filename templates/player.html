@@ -16,12 +16,21 @@
 <div class="cols">
   <section>
     <table class="data">
-      <thead><tr><th>Year</th><th class="num">Percentage of Ballots</th><th class="num">Total Votes</th>
+      <thead><tr><th>Year</th>
+        {% if show_official %}<th class="num">% of All Ballots</th><th class="num">Total Votes</th>
+        <th class="num">% of Public Ballots</th><th class="num">Public Votes</th>
+        {% else %}<th class="num">Percentage of Ballots</th><th class="num">Total Votes</th>{% endif %}
         <th class="num">Gained</th><th class="num">Lost</th><th class="num">Net +/-</th></tr></thead>
       <tbody>
       {% for h in history %}
         <tr>
           <td><a class="plink" href="{{ root }}tracker/{{ h.year }}/" target="_blank" rel="noopener">{{ h.year }}</a></td>
+          {% if show_official %}
+          {% if h.off_votes is not none %}
+          <td class="num fill" style="--pct:{{ '%.1f' % h.off_pct }}%">{{ '%.1f' % h.off_pct }}%</td>
+          <td class="num">{{ h.off_votes }}</td>
+          {% else %}<td class="num"></td><td class="num"></td>{% endif %}
+          {% endif %}
           {% if h.percentage == h.percentage %}
           <td class="num fill" style="--pct:{{ '%.1f' % h.percentage }}%">{{ '%.1f' % h.percentage }}%</td>
           {% else %}<td class="num"></td>{% endif %}

@@ -338,7 +338,17 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
             f'var(--bar) {v:.1f}%,transparent {v:.1f}%)">{v:.1f}%</td>'
         )
 
-    body = [
+    def maybe_pct(v):
+        return pct_cell(v) if v is not None else '<td class="c"></td>'
+
+    official = []
+    if m.get("official_n"):
+        official = [
+            stat_row("% of all ballots", lambda s: maybe_pct(s.get("off_pct"))),
+            stat_row("Total votes", lambda s: f'<td class="c">{"" if s.get("off_votes") is None else s["off_votes"]}</td>'),
+        ]
+
+    body = official + [
         stat_row("% of public ballots", lambda s: pct_cell(s["pct"])),
         stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
         stat_row(f'% of first-time voters ({m.get("first_time_n", 0)})',

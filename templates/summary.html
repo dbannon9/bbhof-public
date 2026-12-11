@@ -5,7 +5,9 @@
   <h1>{{ year }} Summary</h1>
   {% with section = 'summary' %}{% include "_year_picker.html" %}{% endwith %}
 </div>
-<p class="note">{{ s.total_ballots }} public ballots</p>
+<p class="note">
+  {%- if official_n %}Total Ballot Count: <strong>{{ "{:,}".format(official_n) }}</strong> · {% endif -%}
+  Public Ballot Count: <strong>{{ "{:,}".format(s.total_ballots) }}</strong></p>
 {% macro dim(text) %}<span class="dim">{{ text }}</span>{% endmacro %}
 {% macro need_pct(n, done_label) -%}
   {%- if n.kind == 'none' %}{{ dim('—') }}
@@ -26,7 +28,8 @@
   <p class="note">
     {% if stats.expected is not none %}
       Expected ballots: <strong>{{ "{:,}".format(stats.expected) }}</strong> ·
-      Collected: <strong>{{ "{:,}".format(stats.collected) }}</strong>.
+      {% if official_n %}Total Ballot Count: <strong>{{ "{:,}".format(official_n) }}</strong> ·{% endif %}
+      Public Ballot Count: <strong>{{ "{:,}".format(stats.collected) }}</strong>.
       Votes needed are counted against all expected ballots.
     {% else %}
       No expected ballot count for {{ year }}, so the "needed" columns show a dash.
@@ -37,6 +40,10 @@
   <table class="data stats">
     <thead><tr>
       <th>Player</th>
+      {% if official_n %}
+      <th class="num">% of all ballots ({{ "{:,}".format(official_n) }})</th>
+      <th class="num">Total votes</th>
+      {% endif %}
       <th class="num">% of public ballots</th>
       <th class="num">Public votes</th>
       <th class="num">% of first-time voters ({{ stats.first_time_n }})</th>
@@ -55,6 +62,12 @@
       <tr>
         <td><a class="plink" href="{{ root }}players/{{ slugs[r.id] }}/" target="_blank" rel="noopener">{{ r.name }}</a>
           <span class="yr{% if r.is_new %} new{% elif r.is_last %} last{% endif %}">{{ r.ordinal }}</span></td>
+        {% if official_n %}
+        {% if r.off_votes is not none %}
+        <td class="num fill" style="--pct:{{ '%.1f' % r.off_pct }}%">{{ '%.1f' % r.off_pct }}%</td>
+        <td class="num">{{ r.off_votes }}</td>
+        {% else %}<td class="num"></td><td class="num"></td>{% endif %}
+        {% endif %}
         <td class="num fill" style="--pct:{{ '%.1f' % r.pct }}%">{{ '%.1f' % r.pct }}%</td>
         <td class="num">{{ r.votes }}</td>
         <td class="num fill" style="--pct:{{ '%.1f' % r.ft_pct }}%">{{ '%.1f' % r.ft_pct }}%</td>

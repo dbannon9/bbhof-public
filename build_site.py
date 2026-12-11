@@ -35,7 +35,7 @@ import plotly.graph_objects as go
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy import create_engine
 
-from pages_data import (player_history, total_ballots_by_year, voter_ballots,
+from pages_data import (official_results, player_history, total_ballots_by_year, voter_ballots,
                         voters_with_pages, year_summary)
 from tracker_table import (_ballot_link, _short_date, build_model, render_table,
                            summary_stats, tracker_data)
@@ -204,10 +204,18 @@ def main() -> None:
     today = datetime.now(ZoneInfo("America/New_York"))
     as_of = f"{today:%B} {today.day}, {today.year}"
 
+    # Official BBWAA results, for years where they are filled in
+    official_n, official_votes = official_results(tables)
+
     # Tracker and summary, one page per year
     changes = {}  # (player_id, year) -> gained/lost/net from that year's tracker, for player pages
     for year in years:
         model = build_model(tracker_data(tables, year), year)
+        model["official_n"] = official_n.get(year)
+        for pl, st in zip(model["players"], model["stats"]):
+            v = official_votes.get((pl["id"], year)) if model["official_n"] else None
+            st["off_votes"] = v
+            st["off_pct"] = v / model["official_n"] * 100 if v is not None else None
         for pl, st in zip(model["players"], model["stats"]):
             changes[(pl["id"], year)] = {k: st[k] for k in ("gained", "lost", "net")}
         for rel in ([f"tracker/{year}", ""] if year == latest else [f"tracker/{year}"]):
@@ -216,11 +224,12 @@ def main() -> None:
             vlinks = {vid: f"{root}voters/{s}/" for vid, s in vslugs.items()}
             write(rel, "tracker.html", page="tracker", year=year,
                   expected=expected.get(year) if year == latest else None, collected=collected.get(year, 0),
-                  as_of=as_of if year == latest else None, table=render_table(model, links, vlinks))
+                  as_of=as_of if year == latest else None, official_n=official_n.get(year), table=render_table(model, links, vlinks))
         write(f"summary/{year}", "summary.html", page="summary", year=year,
               s=year_summary(tables, year), slugs=slugs,
               stats=summary_stats(model, expected.get(year), collected.get(year, 0)),
-              show_needed=year == latest)  # the four "needed" columns: current year only
+              show_needed=year == latest,  # the four "needed" columns: current year only
+              official_n=official_n.get(year))
 
     # Players
     on_ballot = tables["bbwaa_ballots"].groupby("player_id")["year"].apply(
@@ -232,8 +241,15 @@ def main() -> None:
         history = player_history(tables, p.player_id, totals)
         for k in ("gained", "lost", "net"):
             history[k] = [changes.get((p.player_id, int(y)), {}).get(k, 0) for y in history["year"]]
+        # Object columns, so a missing number stays None instead of becoming NaN
+        off = [official_votes.get((p.player_id, int(y))) for y in history["year"]]
+        history["off_votes"] = pd.Series(off, index=history.index, dtype=object)
+        history["off_pct"] = pd.Series(
+            [None if v is None else v / official_n[int(y)] * 100 for v, y in zip(off, history["year"])],
+            index=history.index, dtype=object)
         write(f"players/{slugs[p.player_id]}", "player.html", page="players",
               name=p.player_name, history=history.to_dict("records"),
+              show_official=any(v is not None for v in off),
               chart=history_chart(history))
         index_rows.append({"name": p.player_name, "slug": slugs[p.player_id],
                            "years": on_ballot[p.player_id]})
