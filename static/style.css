@@ -2,7 +2,8 @@
 :root{--bg:#000e29;--panel:#00163d;--accent:#ba0c2f;--border:#949caa;
 --stat-bg:#5f4d12;--line:rgba(148,156,170,.22);--text:#e8eefb;--muted:#8ea3c7;
 --new:#2dd4bf;--gain:#4ade80;--lose:#ba0c2f;--lose-text:#f87171;--bar:rgba(96,165,250,.38);
---new-bg:#0b4a5c;--ret:#fb923c;--ret-bg:#5c3410;--final-bg:#5c0718;--final-line:#ba0c2f}
+--new-bg:#0b4a5c;--ret:#fb923c;--ret-bg:#5c3410;--final-bg:#5c0718;--final-line:#ba0c2f;
+--wanon:#b57cff;--wanon-bg:#3b2260;--box:#7cc4ff}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
 font:14px 'IBM Plex Sans Condensed','Arial Narrow',system-ui,sans-serif}
@@ -35,6 +36,7 @@ border:1px solid var(--border);border-radius:6px;padding:5px 8px;min-width:120px
 .counts{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 6px}
 .expected{margin:0;color:var(--muted)}
 .expected strong{color:var(--text);font-variant-numeric:tabular-nums}
+.expected strong a{color:var(--box)}
 
 /* Two-column layout for summary and player pages */
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;align-items:start}
@@ -118,11 +120,13 @@ vertical-align:bottom;font-weight:400}
 .tracker th.new .yr{color:var(--new);font-weight:600}
 .tracker th.last{background:var(--final-bg);box-shadow:inset 0 -3px var(--final-line)}
 .tracker th.last .yr{color:var(--lose-text);font-weight:600}
-.tracker tr.stat td.stick{background:var(--stat-bg);color:var(--text);font-weight:600;font-size:12px}
+.tracker tr.stat td.stick{background:var(--stat-bg);color:var(--text);font-weight:600;font-size:12px;
+white-space:normal;line-height:1.2;padding-top:3px;padding-bottom:3px}
 .tracker tr.stat td.c{font-weight:600}
 .tracker td.gain{background:var(--gain);color:#052e16;font-weight:700}
 .tracker td.lose{background:var(--lose);color:#fff;font-weight:700}
-.tracker td.net-pos{color:var(--gain)}
+.tracker td.net-pos,.tracker td.gain-n{color:var(--gain)}
+.tracker td.lose-n{color:var(--lose-text)}
 .tracker td.net-neg{color:var(--lose-text)}
 .tracker td.pct{background-repeat:no-repeat}
 /* Section rows (Ballots / Post-Announcement Ballots): stat-row yellow, two lines tall, label wraps */
@@ -132,6 +136,8 @@ line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;vertical-
 .tracker tr.voter td.stick{font-weight:600;font-size:12px}
 .tracker tr.voter td.stick.ft{background:var(--new-bg);color:var(--text);box-shadow:inset 0 -3px var(--new)}
 .tracker tr.voter td.stick.ret{background:var(--ret-bg);color:var(--text);box-shadow:inset 0 -3px var(--ret)}
+/* Anonymous last year, public this year: purple, like the player chart's Anonymous line */
+.tracker tr.voter td.stick.wanon{background:var(--wanon-bg);color:var(--text);box-shadow:inset 0 -3px var(--wanon)}
 .tracker th.tot,.tracker td.tot{background:var(--panel);font-weight:600;font-size:12px;min-width:56px}
 .tracker th.added,.tracker td.added{background:var(--panel);font-weight:600;font-size:12px;min-width:64px;white-space:nowrap}
 .tracker tr.voter td.stick.anon{font-style:italic;color:var(--muted)}
@@ -144,6 +150,7 @@ line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;vertical-
 .tracker tr.voter:hover td.stick{background:#002052}
 .tracker tr.voter:hover td.stick.ft{background:#0e5d73}
 .tracker tr.voter:hover td.stick.ret{background:#734214}
+.tracker tr.voter:hover td.stick.wanon{background:#4c2d7a}
 @media (max-width:600px){
  .tracker .stick{width:120px;min-width:120px;max-width:120px;font-size:12px;padding:0 6px}
  .tracker td.c{width:64px;min-width:64px;height:24px}
@@ -168,7 +175,10 @@ grid-template-rows:repeat(var(--r3),auto);grid-auto-flow:column;gap:6px 12px}
 .ballot-grid a:hover{text-decoration:underline}
 .ballot-grid .box{flex:none;width:16px;height:16px;border:1.5px solid var(--border);border-radius:3px;
 display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1;color:#fff}
-.ballot-grid li.on .box{background:var(--accent);border-color:var(--accent)}
+/* Ticked: light blue; gained: the tracker's gain green; dropped: empty box outlined in lost red */
+.ballot-grid li.on .box{background:var(--box);border-color:var(--box);color:var(--panel);font-weight:700}
+.ballot-grid li.on.gain .box{background:var(--gain);border-color:var(--gain);color:#052e16}
+.ballot-grid li.lose .box{border:2px solid var(--lose-text)}
 /* Voter names in the tracker link to voter pages */
 .tracker .vcell a.vn{text-decoration:none}
 .tracker .vcell a.vn:hover{text-decoration:underline}
