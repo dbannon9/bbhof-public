@@ -14,6 +14,9 @@ import pandas as pd
 
 MAX_YEARS = 10           # since 2015
 MAX_YEARS_OLD_RULE = 15  # before 2015, and for players grandfathered in 2015
+# First-time and returning voter coloring starts here: the BBWAA voter lists
+# (who could vote) are only official back to 2015.
+VOTER_COLORS_FROM = 2015
 
 
 def _max_years(year: int, first_year: int) -> int:
@@ -57,25 +60,37 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
 
     # SQL_VOTERS (plus each ballot's link), sorted by last name
     this_year = ballots.loc[ballots["year"] == year].reindex(
-        columns=["voter_id", "is_anonymous", "link_to_ballot", "added_date", "is_post_announcement"])
+        columns=["voter_id", "ballot_id", "is_anonymous", "is_verified", "link_to_ballot",
+                 "added_date", "is_post_announcement"])
+    # A ballot missing is_verified (older data) counts as verified
     anon = (
-        this_year.assign(is_anonymous=this_year["is_anonymous"].fillna(False).astype(bool))
-        .groupby("voter_id", as_index=False)["is_anonymous"].any()
-        .rename(columns={"is_anonymous": "voter_is_anonymous"})
+        this_year.assign(is_anonymous=this_year["is_anonymous"].fillna(False).astype(bool),
+                         unverified=~this_year["is_verified"].fillna(True).astype(bool))
+        .groupby("voter_id", as_index=False)[["is_anonymous", "unverified"]].any()
+        .rename(columns={"is_anonymous": "voter_is_anonymous", "unverified": "voter_is_unverified"})
     )
     year_voters = (
         voters[["voter_id", "voter_name", "voter_first", "voter_last"]]
         .merge(anon, on="voter_id", how="inner")
-        .merge(this_year[["voter_id", "link_to_ballot", "added_date", "is_post_announcement"]]
+        .merge(this_year[["voter_id", "ballot_id", "link_to_ballot", "added_date", "is_post_announcement"]]
                .drop_duplicates("voter_id"),
                on="voter_id", how="left")
         .rename(columns={"voter_name": "name"})
     )
-    # Pre-announcement ballots first, then post-announcement; each by last name
-    year_voters["sort_key"] = [
-        (_b(r.is_post_announcement),) + tuple(_sort_text(x) for x in (r.voter_last, r.voter_first, r.name))
-        for r in year_voters.itertuples(index=False)
-    ]
+    # Sections, in order: pre-announcement public, post-announcement public,
+    # pre-announcement anonymous/unverified, post-announcement anonymous/unverified.
+    # Public ballots run by last name; anonymous/unverified ones by date added
+    # (unknown dates last), so "Anonymous n" numbers follow the date order.
+    def sort_key(r):
+        hidden = _b(r.voter_is_anonymous) or _b(r.voter_is_unverified)
+        if hidden:
+            d = r.added_date
+            when = (1, "") if d is None or pd.isna(d) else (0, pd.Timestamp(d).isoformat())
+            rest = when + (str(r.ballot_id),)
+        else:
+            rest = tuple(_sort_text(x) for x in (r.voter_last, r.voter_first, r.name))
+        return (hidden, _b(r.is_post_announcement)) + rest
+    year_voters["sort_key"] = [sort_key(r) for r in year_voters.itertuples(index=False)]
     year_voters = year_voters.sort_values("sort_key", kind="stable").drop(columns="sort_key")
 
     # SQL_EARLIER_VOTERS
@@ -141,6 +156,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
     is no pre/post split, so pre_pct and post_pct are blank (None).
     """
     track_ft = first_tracked_year is None or year != first_tracked_year
+    color_voters = year >= VOTER_COLORS_FROM
     has_split = split_from is not None and year >= split_from
     players = data["players"]
     ballots = data["ballots"]
@@ -182,10 +198,16 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
     on_ballot = {p["id"]: 0 for p in plist}
     ft_votes = {p["id"]: 0 for p in plist}
     ft_n = 0
+    # New and returning voters together (summary row "% of new and returning voters")
+    nr_votes = {p["id"]: 0 for p in plist}
+    nr_n = 0
     # Votes and ballot counts for the player-page chart's groups
     groups = ("anon", "pre", "post")
     g_votes = {g: {p["id"]: 0 for p in plist} for g in groups}
     g_n = dict.fromkeys(groups, 0)
+    # Gained / lost votes within the pre and post groups (chart tooltips)
+    g_gained = {g: {p["id"]: 0 for p in plist} for g in ("pre", "post")}
+    g_lost = {g: {p["id"]: 0 for p in plist} for g in ("pre", "post")}
 
     for v in voters.itertuples(index=False):
         vid = v.voter_id
@@ -198,6 +220,10 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
 
         first_time = track_ft and vid not in earlier
         ft_n += first_time
+        # Voted in some earlier year, but not the year before this one
+        returning = vid in earlier and vid not in last_year
+        new_or_ret = track_ft and (first_time or returning)
+        nr_n += new_or_ret
         is_post = _b(getattr(v, "is_post_announcement", None))
         in_groups = [g for g, on in (("anon", is_anon), ("pre", not is_post), ("post", is_post)) if on]
         for g in in_groups:
@@ -212,6 +238,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 votes[pid] += int(sel)
                 if first_time:
                     ft_votes[pid] += int(sel)
+                if new_or_ret:
+                    nr_votes[pid] += int(sel)
                 for g in in_groups:
                     g_votes[g][pid] += int(sel)
 
@@ -225,6 +253,9 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                     state = "lose"
             if state:
                 (gained if state == "gain" else lost)[pid] += 1
+                for g in in_groups:
+                    if g in g_gained:
+                        (g_gained if state == "gain" else g_lost)[g][pid] += 1
             cells.append({"selected": bool(sel), "state": state})
 
         rows.append(
@@ -233,11 +264,15 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 # Never link an anonymous row to a voter page
                 "vid": None if is_anon else vid,
                 "anon": is_anon,
+                # Anonymous or unverified: listed in the anonymous/unverified sections
+                "hidden": is_anon or _b(getattr(v, "voter_is_unverified", None)),
+                # Named this year, anonymous last year (purple)
+                "was_anon": not is_anon and vid in prev_anon_voters,
                 # Never link an anonymous ballot: the link could reveal the voter
                 "link": "" if is_anon else _ballot_link(getattr(v, "link_to_ballot", None)),
-                "first_time": first_time,
-                # Voted in some earlier year, but not the year before this one
-                "returning": vid in earlier and vid not in last_year,
+                # First-time / returning coloring only from VOTER_COLORS_FROM on
+                "first_time": first_time and color_voters,
+                "returning": returning and color_voters,
                 "total": sum(c["selected"] for c in cells),
                 "added": _short_date(getattr(v, "added_date", None)),
                 "post": _b(getattr(v, "is_post_announcement", None)),
@@ -261,6 +296,11 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 "pct": pct,
                 # None (blank) in the first tracked year
                 "ft_pct": (ft_votes[pid] / ft_n * 100 if ft_n else 0.0) if track_ft else None,
+                "nr_pct": (nr_votes[pid] / nr_n * 100 if nr_n else 0.0) if track_ft else None,
+                "pre_gained": g_gained["pre"][pid] if has_split else None,
+                "pre_lost": g_lost["pre"][pid] if has_split else None,
+                "post_gained": g_gained["post"][pid] if has_split else None,
+                "post_lost": g_lost["post"][pid] if has_split else None,
                 "anon_pct": group_pct("anon"),
                 "pre_pct": group_pct("pre"),
                 "post_pct": group_pct("post"),
@@ -270,7 +310,9 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
             }
         )
     return {"year": year, "players": plist, "stats": stats, "rows": rows,
-            "first_time_n": ft_n if track_ft else None}
+            "first_time_n": ft_n if track_ft else None,
+            "new_ret_n": nr_n if track_ft else None,
+            "color_voters": color_voters}
 
 
 #%% Summary statistics (the tracker's stat rows, one row per player, for the summary page)
@@ -315,20 +357,30 @@ def summary_stats(m: dict, expected: int | None, collected: int) -> dict:
                      else _needed(KEEP_PCT, s["votes"], expected, remaining)),
         })
     return {"rows": rows, "expected": expected, "collected": collected,
-            "remaining": remaining, "first_time_n": m.get("first_time_n")}
+            "remaining": remaining, "first_time_n": m.get("first_time_n"),
+            "new_ret_n": m.get("new_ret_n")}
 
 
 #%% HTML fragment (same markup as app/tracker_table.py; CSS lives in static/style.css)
 # --------------------------------------------------------------------------
-LEGEND = (
-    '<div class="legend">'
-    '<span><i style="background:var(--gain)"></i>Gained vote</span>'
-    '<span><i style="background:var(--lose)"></i>Lost vote</span>'
-    '<span><i style="background:var(--new-bg);box-shadow:inset 0 -3px var(--new)"></i>First-time voter / first year on ballot</span>'
-    '<span><i style="background:var(--ret-bg);box-shadow:inset 0 -3px var(--ret)"></i>Returning voter (skipped last year)</span>'
-    '<span><i style="background:var(--final-bg);box-shadow:inset 0 -3px var(--final-line)"></i>Final year on ballot</span>'
-    "</div>"
-)
+def legend(color_voters: bool = True) -> str:
+    """Color key above the grid. Before VOTER_COLORS_FROM there is no first-time
+    or returning voter coloring, so the key only names first year on ballot."""
+    first = ("First-time voter / first year on ballot" if color_voters else "First year on ballot")
+    items = [
+        '<span><i style="background:var(--gain)"></i>Gained vote</span>',
+        '<span><i style="background:var(--lose)"></i>Lost vote</span>',
+        f'<span><i style="background:var(--new-bg);box-shadow:inset 0 -3px var(--new)"></i>{first}</span>',
+    ]
+    if color_voters:
+        items.append('<span><i style="background:var(--ret-bg);box-shadow:inset 0 -3px var(--ret)"></i>'
+                     'Returning voter (skipped last year)</span>')
+    items += [
+        '<span><i style="background:var(--wanon-bg);box-shadow:inset 0 -3px var(--wanon)"></i>'
+        'Anonymous last year, public this year</span>',
+        '<span><i style="background:var(--final-bg);box-shadow:inset 0 -3px var(--final-line)"></i>Final year on ballot</span>',
+    ]
+    return '<div class="legend">' + "".join(items) + "</div>"
 
 
 def render_table(m: dict, player_links: dict | None = None, voter_links: dict | None = None) -> str:
@@ -353,6 +405,10 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
         )
     head.append('<th class="tot">Total votes</th>')
     head.append('<th class="added">Date Added</th>')
+
+    def count_cell(v, kind):
+        """Gained (green) / lost (red) count; zero stays white."""
+        return f'<td class="c {kind}-n">{v}</td>' if v else '<td class="c">0</td>'
 
     def stat_row(label, fn, cls=""):
         tds = "".join(fn(s) for s in stats)
@@ -382,24 +438,36 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
     body = official + [
         stat_row("% of public ballots", lambda s: pct_cell(s["pct"])),
         stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
-        stat_row("% of first-time voters" + (f' ({m["first_time_n"]})' if m.get("first_time_n") is not None else ""),
-                 lambda s: maybe_pct(s["ft_pct"])),
-        stat_row("Gained votes", lambda s: f'<td class="c">{s["gained"]}</td>'),
-        stat_row("Lost votes", lambda s: f'<td class="c">{s["lost"]}</td>'),
+        stat_row("% of new and returning voters" + (f' ({m["new_ret_n"]})' if m.get("new_ret_n") is not None else ""),
+                 lambda s: maybe_pct(s["nr_pct"])),
+        stat_row("Gained votes", lambda s: count_cell(s["gained"], "gain")),
+        stat_row("Lost votes", lambda s: count_cell(s["lost"], "lose")),
         stat_row("Net +/-", net_cell),
-        f'<tr class="band"><td class="stick">Ballots ({len(rows)})</td>'
-        f'<td colspan="{n + 2}"></td></tr>',
     ]
 
-    n_post = sum(1 for r in rows if r.get("post"))
+    def band(label):
+        return (f'<tr class="band"><td class="stick">{label}</td>'
+                f'<td colspan="{n + 2}"></td></tr>')
+
+    # Sections, in the row order tracker_data() sorts them into. Empty sections are left out.
+    def section(r):
+        return (bool(r.get("hidden")), bool(r.get("post")))
+    titles = {
+        (False, False): "Pre-Announcement Public Ballots",
+        (False, True): "Post-Announcement Public Ballots",
+        (True, False): "Pre-Announcement Anonymous/Unverified Ballots",
+        (True, True): "Post-Announcement Anonymous/Unverified Ballots",
+    }
+    counts = {}
+    for r in rows:
+        counts[section(r)] = counts.get(section(r), 0) + 1
+    body.append(band(f"Public Ballots ({len(rows)})"))
+
     for i, r in enumerate(rows):
-        # Post-announcement ballots come last; a band row starts that section
-        if r.get("post") and not (i and rows[i - 1].get("post")):
-            body.append(
-                f'<tr class="band"><td class="stick">Post-Announcement Ballots ({n_post})</td>'
-                f'<td colspan="{n + 2}"></td></tr>'
-            )
-        classes = " ".join(c for c, on in (("ft", r["first_time"]), ("ret", r.get("returning")), ("anon", r["anon"])) if on)
+        if i == 0 or section(r) != section(rows[i - 1]):
+            body.append(band(f"{titles[section(r)]} ({counts[section(r)]})"))
+        classes = " ".join(c for c, on in (("ft", r["first_time"]), ("ret", r.get("returning")),
+                                            ("wanon", r.get("was_anon")), ("anon", r["anon"])) if on)
         tds = "".join(
             f'<td class="c {c["state"]}">{"x" if c["selected"] else ""}</td>' for c in r["cells"]
         )
@@ -416,6 +484,6 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
         )
 
     return (
-        f"{LEGEND}<div class='wrap'><table class='tracker'><thead><tr>{''.join(head)}</tr></thead>"
+        f"{legend(m.get('color_voters', True))}<div class='wrap'><table class='tracker'><thead><tr>{''.join(head)}</tr></thead>"
         f"<tbody>{''.join(body)}</tbody></table></div>"
     )

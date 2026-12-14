@@ -126,6 +126,16 @@ CHART_LINES = [
 ]
 
 
+# Gained / lost votes shown in a line's tooltip: line key -> (gained column, lost column).
+# The other lines have none: anonymous ballots never count toward gains or losses,
+# first-time voters have no ballot the year before, and official totals have no ballots.
+CHART_CHANGES = {
+    "public": ("gained", "lost"),
+    "pre": ("pre_gained", "pre_lost"),
+    "post": ("post_gained", "post_lost"),
+}
+
+
 def history_chart(history: pd.DataFrame) -> str:
     """One line per group in CHART_LINES, all drawn up front. A year with no number
     for a group (no official totals yet, first tracked year, no pre/post split,
@@ -134,11 +144,16 @@ def history_chart(history: pd.DataFrame) -> str:
     fig = go.Figure()
     for key, label, color, col, on in CHART_LINES:
         ys = [None if v is None or v != v else float(v) for v in data[col]]
+        extra, custom = "", None
+        if key in CHART_CHANGES:
+            g, l = CHART_CHANGES[key]
+            custom = [[_count(a), _count(b)] for a, b in zip(data[g], data[l])]
+            extra = "<br>Gained: %{customdata[0]} · Lost: %{customdata[1]}"
         fig.add_trace(go.Scatter(
             x=data["year"], y=ys, mode="lines+markers", name=label, meta=key,
             visible=True if on else False, connectgaps=False,
-            line=dict(color=color, width=2.5), marker=dict(size=7),
-            hovertemplate=f"{label}<br>%{{x}}: %{{y:.1f}}%<extra></extra>",
+            line=dict(color=color, width=2.5), marker=dict(size=7), customdata=custom,
+            hovertemplate=f"{label}<br>%{{x}}: %{{y:.1f}}%{extra}<extra></extra>",
         ))
     fig.add_hline(y=75, line=dict(color=GRID, dash="dash"),
                   annotation_text="75% to be elected", annotation_font_color="white")
@@ -152,6 +167,11 @@ def history_chart(history: pd.DataFrame) -> str:
     )
     return fig.to_html(full_html=False, include_plotlyjs="cdn", div_id="history-chart",
                        config={"displayModeBar": False, "responsive": True})
+
+
+def _count(v) -> str:
+    """A gained/lost count for a tooltip; a dash when there's no number."""
+    return "–" if v is None or v != v else str(int(v))
 
 
 # Lines the voter chart can show: (key, label, color, ballot field, shown at first)
@@ -220,7 +240,8 @@ def main() -> None:
         root = "../" * (rel.count("/") + 1) if rel else ""
         path.write_text(env.get_template(template).render(root=root, **ctx), encoding="utf-8")
 
-    # Expected number of ballots for each year (shown for the latest year only)
+    # Expected number of ballots for each year (tracker header: every year it's filled;
+    # summary "needed" columns: latest year only)
     expected = {
         int(r.year): int(r.expected_voters)
         for r in tables["ballot_year"].itertuples()
@@ -229,6 +250,17 @@ def main() -> None:
 
     # Ballots collected so far for each year, and the build date (US Eastern) they're as of
     collected = dict(zip(totals["year"].astype(int), totals["total_ballots"].astype(int)))
+    # Of those, how many are verified / unverified (a ballot missing the flag counts as verified)
+    b = tables["ballots"]
+    ver = b.assign(v=b.reindex(columns=["is_verified"])["is_verified"].fillna(True).astype(bool))
+    ver = ver.groupby(["year", "voter_id"])["v"].all().groupby("year").agg(["sum", "count"])
+    verified = {int(y): (int(r["sum"]), int(r["count"] - r["sum"])) for y, r in ver.iterrows()}
+    # BBWAA results page for each year (ballot_year.bbwaa_ballots_link), linked from "Total Ballots"
+    bbwaa_link = {
+        int(r.year): _ballot_link(r.bbwaa_ballots_link)
+        for r in tables["ballot_year"].reindex(columns=["year", "bbwaa_ballots_link"]).itertuples(index=False)
+        if _ballot_link(r.bbwaa_ballots_link)
+    }
     today = datetime.now(ZoneInfo("America/New_York"))
     as_of = f"{today:%B} {today.day}, {today.year}"
 
@@ -251,13 +283,15 @@ def main() -> None:
             st["off_pct"] = v / model["official_n"] * 100 if v is not None else None
         for pl, st in zip(model["players"], model["stats"]):
             changes[(pl["id"], year)] = {
-                k: st[k] for k in ("gained", "lost", "net", "ft_pct", "anon_pct", "pre_pct", "post_pct")}
+                k: st[k] for k in ("gained", "lost", "net", "ft_pct", "anon_pct", "pre_pct", "post_pct",
+                                   "pre_gained", "pre_lost", "post_gained", "post_lost")}
         for rel in ([f"tracker/{year}", ""] if year == latest else [f"tracker/{year}"]):
             root = "../" * (rel.count("/") + 1) if rel else ""
             links = {pid: f"{root}players/{s}/" for pid, s in slugs.items()}
             vlinks = {vid: f"{root}voters/{s}/" for vid, s in vslugs.items()}
             write(rel, "tracker.html", page="tracker", year=year,
-                  expected=expected.get(year) if year == latest else None, collected=collected.get(year, 0),
+                  expected=expected.get(year), collected=collected.get(year, 0),
+                  verified=verified.get(year, (0, 0)), bbwaa_link=bbwaa_link.get(year),
                   as_of=as_of if year == latest else None, official_n=official_n.get(year), table=render_table(model, links, vlinks))
         write(f"summary/{year}", "summary.html", page="summary", year=year,
               s=year_summary(tables, year), slugs=slugs,
@@ -275,7 +309,8 @@ def main() -> None:
         history = player_history(tables, p.player_id, totals)
         for k in ("gained", "lost", "net"):
             history[k] = [changes.get((p.player_id, int(y)), {}).get(k, 0) for y in history["year"]]
-        for k in ("ft_pct", "anon_pct", "pre_pct", "post_pct"):  # chart lines; None = gap
+        for k in ("ft_pct", "anon_pct", "pre_pct", "post_pct",  # chart lines; None = gap
+                  "pre_gained", "pre_lost", "post_gained", "post_lost"):  # their tooltips
             history[k] = pd.Series([changes.get((p.player_id, int(y)), {}).get(k) for y in history["year"]],
                                    index=history.index, dtype=object)
         # Object columns, so a missing number stays None instead of becoming NaN
