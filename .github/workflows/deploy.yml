@@ -1,11 +1,9 @@
 name: Build and deploy site
 
 on:
-  workflow_dispatch:          # "Run workflow" button on GitHub (and the future Publish button)
+  workflow_dispatch:          # admin panel "Publish site" button, or "Run workflow" on GitHub
   push:
-    branches: [main]
-  schedule:
-    - cron: "0 9 * * *"       # nightly at 09:00 UTC, in case nothing triggered a build
+    branches: [main]          # merging code changes still publishes
 
 permissions:
   contents: read
