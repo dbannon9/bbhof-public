@@ -14,4 +14,15 @@
   </div>
 </div>
 {{ table | safe }}
+<script>
+// Section rows stick just below the column header: keep --head-h equal to its height
+(function () {
+  var wrap = document.querySelector(".wrap"), head = wrap && wrap.querySelector("thead");
+  if (!head) return;
+  function set() { wrap.style.setProperty("--head-h", head.getBoundingClientRect().height + "px"); }
+  set();
+  if (window.ResizeObserver) new ResizeObserver(set).observe(head);
+  else window.addEventListener("resize", set);
+})();
+</script>
 {% endblock %}
