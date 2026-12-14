@@ -72,8 +72,8 @@
         <td class="num">{{ r.votes }}</td>
         {% if r.nr_pct is not none %}<td class="num fill" style="--pct:{{ '%.1f' % r.nr_pct }}%">{{ '%.1f' % r.nr_pct }}%</td>
         {% else %}<td class="num"></td>{% endif %}
-        <td class="num">{{ r.gained }}</td>
-        <td class="num">{{ r.lost }}</td>
+        <td class="num{% if r.gained %} net-pos{% endif %}">{{ r.gained }}</td>
+        <td class="num{% if r.lost %} net-neg{% endif %}">{{ r.lost }}</td>
         <td class="num{% if r.net > 0 %} net-pos{% elif r.net < 0 %} net-neg{% endif %}">{{ '%+d' % r.net if r.net else 0 }}</td>
         {% if show_needed %}
         <td class="num">{{ need_pct(r.elect, 'Clinched') }}</td>
