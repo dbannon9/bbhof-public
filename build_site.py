@@ -128,8 +128,9 @@ CHART_LINES = [
 
 # Gained / lost votes shown in a line's tooltip: line key -> (gained column, lost column).
 # The other lines have none: anonymous ballots never count toward gains or losses,
-# first-time voters have no ballot the year before, and official totals have no ballots.
+# and first-time voters have no ballot the year before.
 CHART_CHANGES = {
+    "total": ("gained", "lost"),   # same numbers as Public: only public ballots can be compared
     "public": ("gained", "lost"),
     "pre": ("pre_gained", "pre_lost"),
     "post": ("post_gained", "post_lost"),
