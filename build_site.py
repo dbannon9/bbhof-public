@@ -284,7 +284,7 @@ def main() -> None:
             st["off_pct"] = v / model["official_n"] * 100 if v is not None else None
         for pl, st in zip(model["players"], model["stats"]):
             changes[(pl["id"], year)] = {
-                k: st[k] for k in ("gained", "lost", "net", "ft_pct", "anon_pct", "pre_pct", "post_pct",
+                k: st[k] for k in ("votes", "pct", "gained", "lost", "net", "ft_pct", "anon_pct", "pre_pct", "post_pct",
                                    "pre_gained", "pre_lost", "post_gained", "post_lost")}
         for rel in ([f"tracker/{year}", ""] if year == latest else [f"tracker/{year}"]):
             root = "../" * (rel.count("/") + 1) if rel else ""
@@ -310,6 +310,10 @@ def main() -> None:
         history = player_history(tables, p.player_id, totals)
         for k in ("gained", "lost", "net"):
             history[k] = [changes.get((p.player_id, int(y)), {}).get(k, 0) for y in history["year"]]
+        # Public votes and % from the tracker, so anonymous ballots are left out as there
+        for k, col in (("votes", "vote_count"), ("pct", "percentage")):
+            history[col] = [changes.get((p.player_id, int(y)), {}).get(k, h)
+                            for y, h in zip(history["year"], history[col])]
         for k in ("ft_pct", "anon_pct", "pre_pct", "post_pct",  # chart lines; None = gap
                   "pre_gained", "pre_lost", "post_gained", "post_lost"):  # their tooltips
             history[k] = pd.Series([changes.get((p.player_id, int(y)), {}).get(k) for y in history["year"]],

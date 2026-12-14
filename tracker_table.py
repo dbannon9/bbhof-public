@@ -221,14 +221,18 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
         else:
             label = str(v.name)
 
-        first_time = track_ft and vid not in earlier
+        # Anonymous ballots count only toward the Anonymous group (chart line and its
+        # section); never toward the stat rows, first-time/returning or pre/post.
+        first_time = track_ft and vid not in earlier and not is_anon
         ft_n += first_time
         # Voted in some earlier year, but not the year before this one
-        returning = vid in earlier and vid not in last_year
+        returning = vid in earlier and vid not in last_year and not is_anon
         new_or_ret = track_ft and (first_time or returning)
         nr_n += new_or_ret
         is_post = _b(getattr(v, "is_post_announcement", None))
-        in_groups = [g for g, on in (("anon", is_anon), ("pre", not is_post), ("post", is_post)) if on]
+        in_groups = (["anon"] if is_anon else ["post" if is_post else "pre"])
+        # Pre/post gained/lost (tooltips) still take an anonymous ballot's forced changes
+        change_group = "post" if is_post else "pre"
         for g in in_groups:
             g_n[g] += 1
         cells = []
@@ -236,9 +240,10 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
             pid = p["id"]
             key = (vid, pid)
             sel = cur.get(key)
-            if sel is not None:
+            if sel is not None and not is_anon:
                 on_ballot[pid] += 1
                 votes[pid] += int(sel)
+            if sel is not None:
                 if first_time:
                     ft_votes[pid] += int(sel)
                 if new_or_ret:
@@ -262,9 +267,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 state = "gain" if sel else "lose"
             if state:
                 (gained if state == "gain" else lost)[pid] += 1
-                for g in in_groups:
-                    if g in g_gained:
-                        (g_gained if state == "gain" else g_lost)[g][pid] += 1
+                (g_gained if state == "gain" else g_lost)[change_group][pid] += 1
             cells.append({"selected": bool(sel), "state": state})
 
         rows.append(
