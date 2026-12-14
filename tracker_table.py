@@ -52,11 +52,11 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
     ]
     year_players = year_players.sort_values("sort_key", kind="stable").drop(columns="sort_key")
 
-    # SQL_BALLOTS: vote rows, with is_anonymous from their ballot
-    year_ballots = votes.loc[
-        votes["year"].isin([year, year - 1]),
-        ["ballot_id", "voter_id", "player_id", "year", "is_player_selected"],
-    ].merge(ballots[["ballot_id", "is_anonymous"]], on="ballot_id", how="left")
+    # SQL_BALLOTS: vote rows, with is_anonymous from their ballot. force_change is the
+    # admin's manual override (Manual Overwrites page); missing in older data = False.
+    year_ballots = votes.loc[votes["year"].isin([year, year - 1])].reindex(
+        columns=["ballot_id", "voter_id", "player_id", "year", "is_player_selected", "force_change"],
+    ).merge(ballots[["ballot_id", "is_anonymous"]], on="ballot_id", how="left")
 
     # SQL_VOTERS (plus each ballot's link), sorted by last name
     this_year = ballots.loc[ballots["year"] == year].reindex(
@@ -165,12 +165,15 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
     last_year = set(data["last_year_voters"]["voter_id"])
 
     cur, prev = {}, {}
+    forced = set()  # (voter_id, player_id) this year with votes.force_change on
     anon_ballot_voters = set()
     prev_anon_voters = set()  # voters whose ballot last year was anonymous
     for r in ballots.itertuples(index=False):
         key = (r.voter_id, r.player_id)
         if r.year == year:
             cur[key] = _b(r.is_player_selected)
+            if _b(getattr(r, "force_change", None)):
+                forced.add(key)
             if _b(r.is_anonymous):
                 anon_ballot_voters.add(r.voter_id)
         else:
@@ -245,12 +248,18 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
 
             state = ""
             # No gain/loss when either this year's or last year's ballot is anonymous
-            if (sel is not None and key in prev and not p["is_new"]
-                    and not is_anon and vid not in prev_anon_voters):
+            comparable = (sel is not None and key in prev and not p["is_new"]
+                          and not is_anon and vid not in prev_anon_voters)
+            if comparable:
                 if (not prev[key]) and sel:
                     state = "gain"
                 elif prev[key] and (not sel):
                     state = "lose"
+            elif sel is not None and key in forced:
+                # Manual override (votes.force_change): where the normal rule can't
+                # compare, a ticked vote counts as a gain and an unticked one as a loss.
+                # Never on top of the normal rule, so a vote can't count twice.
+                state = "gain" if sel else "lose"
             if state:
                 (gained if state == "gain" else lost)[pid] += 1
                 for g in in_groups:

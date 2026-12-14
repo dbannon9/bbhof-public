@@ -147,10 +147,15 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
             lv = votes.loc[votes["ballot_id"] == last.ballot_id]
             prev = dict(zip(lv["player_id"], selected(lv)))
 
+        # Manual overrides (votes.force_change): count as a change only where there is
+        # no comparison with last year's named ballot (ticked = gain, unticked = loss)
+        forced = set(bv.loc[bv.reindex(columns=["force_change"])["force_change"]
+                            .fillna(False).astype(bool), "player_id"])
+
         def change(pid):
-            if pid not in prev:
-                return ""
             now = pid in picked
+            if pid not in prev:
+                return ("gain" if now else "lose") if pid in forced else ""
             return "gain" if now and not prev[pid] else "lose" if prev[pid] and not now else ""
 
         rows = sorted(
@@ -167,8 +172,8 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
             "count": len(picked),
             # Chart lines: adds/drops vs last year's named ballot (None when there isn't one),
             # and picks of players in their first year on the ballot
-            "adds": sum(r["change"] == "gain" for r in rows) if has_prev else None,
-            "drops": sum(r["change"] == "lose" for r in rows) if has_prev else None,
+            "adds": sum(r["change"] == "gain" for r in rows) if has_prev or forced else None,
+            "drops": sum(r["change"] == "lose" for r in rows) if has_prev or forced else None,
             "firsts": sum(1 for pid in picked
                           if pd.notna(first_year.get(pid)) and int(first_year.get(pid)) == int(b.year)),
             "players": rows,
