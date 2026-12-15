@@ -41,10 +41,6 @@ def year_summary(tables: dict[str, pd.DataFrame], year: int) -> dict:
     )
     by_player = by_player.sort_values(["vote_count", "player_name"], ascending=[False, True])
 
-    # Votes on each ballot (a ballot with no boxes ticked counts as 0); anonymous ballots
-    # are left out, like the summary statistics.
-    anon_ids = set(tables["ballots"].loc[tables["ballots"]["is_anonymous"].fillna(False).astype(bool), "ballot_id"])
-    yb = yb.loc[~yb["ballot_id"].isin(anon_ids)]
     # Votes on each ballot (a ballot with no boxes ticked counts as 0).
     # Always list 0 through 10, even when no ballot had that many.
     per_ballot = yb.groupby("voter_id")["sel"].sum().astype(int)
