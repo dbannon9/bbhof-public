@@ -46,10 +46,14 @@
       {% endif %}
       <th class="num">% of public ballots</th>
       <th class="num">Public votes</th>
+      {% if show_ft %}
       <th class="num">% of new and returning voters{% if stats.new_ret_n is not none %} ({{ stats.new_ret_n }}){% endif %}</th>
+      {% endif %}
+      {% if show_changes %}
       <th class="num">Gained votes</th>
       <th class="num">Lost votes</th>
       <th class="num">Net +/-</th>
+      {% endif %}
       {% if show_needed %}
       <th class="num">% needed on remaining ballots for 75%</th>
       <th class="num">Additional votes needed for 75%</th>
@@ -70,11 +74,15 @@
         {% endif %}
         <td class="num fill" style="--pct:{{ '%.1f' % r.pct }}%">{{ '%.1f' % r.pct }}%</td>
         <td class="num">{{ r.votes }}</td>
+        {% if show_ft %}
         {% if r.nr_pct is not none %}<td class="num fill" style="--pct:{{ '%.1f' % r.nr_pct }}%">{{ '%.1f' % r.nr_pct }}%</td>
         {% else %}<td class="num"></td>{% endif %}
+        {% endif %}
+        {% if show_changes %}
         <td class="num{% if r.gained %} net-pos{% endif %}">{{ r.gained }}</td>
         <td class="num{% if r.lost %} net-neg{% endif %}">{{ r.lost }}</td>
         <td class="num{% if r.net > 0 %} net-pos{% elif r.net < 0 %} net-neg{% endif %}">{{ '%+d' % r.net if r.net else 0 }}</td>
+        {% endif %}
         {% if show_needed %}
         <td class="num">{{ need_pct(r.elect, 'Clinched') }}</td>
         <td class="num">{{ need_votes(r.elect) }}</td>
