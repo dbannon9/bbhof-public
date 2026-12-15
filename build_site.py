@@ -38,7 +38,7 @@ from sqlalchemy import create_engine
 from pages_data import (official_results, player_history, total_ballots_by_year, voter_ballots,
                         voters_with_pages, year_summary)
 from tracker_table import (_ballot_link, _short_date, build_model, render_table,
-                           summary_stats, tracker_data)
+                           summary_stats, tracker_data, VOTER_COLORS_FROM)
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "_site"
@@ -298,6 +298,11 @@ def main() -> None:
               s=year_summary(tables, year), slugs=slugs,
               stats=summary_stats(model, expected.get(year), collected.get(year, 0)),
               show_needed=year == latest,  # the four "needed" columns: current year only
+              # First-time voters are tracked from VOTER_COLORS_FROM on; the first tracked
+              # year has no earlier ballots to compare gains/losses against
+              show_ft=year >= VOTER_COLORS_FROM, show_changes=year != first_tracked_year,
+              # Private = official total minus the ballots we track (blank without totals)
+              private_n=(max(official_n[year] - collected.get(year, 0), 0) or None) if official_n.get(year) else None,
               official_n=official_n.get(year))
 
     # Players
