@@ -221,8 +221,9 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
         else:
             label = str(v.name)
 
-        # Anonymous ballots count only toward the Anonymous group (chart line and its
-        # section); never toward the stat rows, first-time/returning or pre/post.
+        # Anonymous ballots count everywhere (stat rows, pre/post, Anonymous line)
+        # except gains/losses (only with votes.force_change) and first-time/returning,
+        # since an anonymous voter can't be matched to earlier years.
         first_time = track_ft and vid not in earlier and not is_anon
         ft_n += first_time
         # Voted in some earlier year, but not the year before this one
@@ -230,8 +231,7 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
         new_or_ret = track_ft and (first_time or returning)
         nr_n += new_or_ret
         is_post = _b(getattr(v, "is_post_announcement", None))
-        in_groups = (["anon"] if is_anon else ["post" if is_post else "pre"])
-        # Pre/post gained/lost (tooltips) still take an anonymous ballot's forced changes
+        in_groups = (["anon"] if is_anon else []) + ["post" if is_post else "pre"]
         change_group = "post" if is_post else "pre"
         for g in in_groups:
             g_n[g] += 1
@@ -240,10 +240,9 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
             pid = p["id"]
             key = (vid, pid)
             sel = cur.get(key)
-            if sel is not None and not is_anon:
+            if sel is not None:
                 on_ballot[pid] += 1
                 votes[pid] += int(sel)
-            if sel is not None:
                 if first_time:
                     ft_votes[pid] += int(sel)
                 if new_or_ret:
