@@ -70,7 +70,7 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
         .rename(columns={"is_anonymous": "voter_is_anonymous", "unverified": "voter_is_unverified"})
     )
     year_voters = (
-        voters[["voter_id", "voter_name", "voter_first", "voter_last"]]
+        voters.reindex(columns=["voter_id", "voter_name", "voter_first", "voter_last", "first_eligible"])
         .merge(anon, on="voter_id", how="inner")
         .merge(this_year[["voter_id", "ballot_id", "link_to_ballot", "added_date", "is_post_announcement"]]
                .drop_duplicates("voter_id"),
@@ -95,14 +95,19 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
 
     # SQL_EARLIER_VOTERS
     this_year_ids = set(this_year["voter_id"])
-    earlier = ballots.loc[(ballots["year"] < year) & ballots["voter_id"].isin(this_year_ids), ["voter_id"]]
+    # Each earlier ballot of this year's voters, with year and is_anonymous
+    earlier = ballots.loc[(ballots["year"] < year) & ballots["voter_id"].isin(this_year_ids),
+                          ["voter_id", "year"]].assign(
+        is_anonymous=ballots["is_anonymous"].fillna(False).astype(bool))
+    last_year = ballots.loc[ballots["year"] == year - 1, ["voter_id"]].assign(
+        is_anonymous=ballots["is_anonymous"].fillna(False).astype(bool))
 
     return {
         "players": year_players,
         "ballots": year_ballots,
         "voters": year_voters,
         "earlier_voters": earlier.drop_duplicates(),
-        "last_year_voters": ballots.loc[ballots["year"] == year - 1, ["voter_id"]].drop_duplicates(),
+        "last_year_voters": last_year.drop_duplicates(),
     }
 
 
@@ -161,13 +166,25 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
     players = data["players"]
     ballots = data["ballots"]
     voters = data["voters"]
-    earlier = set(data["earlier_voters"]["voter_id"])
-    last_year = set(data["last_year_voters"]["voter_id"])
+    # Row colors (Danny, Dec 15), for named ballots this year:
+    #   named ballot last year (verified or not)            -> no color
+    #   first eligible year                                 -> teal (first-time voter)
+    #   anonymous last year, named ballot in an earlier year -> purple
+    #   anonymous last year, no earlier named ballot         -> brown
+    #   anything else (skipped last year, or first tracked
+    #   ballot after the first eligible year)               -> orange (returning)
+    # First eligible year = the earlier of voters.first_eligible and the first ballot.
+    earlier_df = data["earlier_voters"]
+    first_ballot = earlier_df.groupby("voter_id")["year"].min().to_dict()
+    named_past = set(earlier_df.loc[~earlier_df["is_anonymous"].astype(bool), "voter_id"])
+    ly = data["last_year_voters"]
+    named_last_year = set(ly.loc[~ly["is_anonymous"].astype(bool), "voter_id"])
+    anon_last_year = set(ly.loc[ly["is_anonymous"].astype(bool), "voter_id"])
 
     cur, prev = {}, {}
     forced = set()  # (voter_id, player_id) this year with votes.force_change on
     anon_ballot_voters = set()
-    prev_anon_voters = set()  # voters whose ballot last year was anonymous
+    prev_anon_voters = set()  # voters with an anonymous vote row last year (gains/losses)
     for r in ballots.itertuples(index=False):
         key = (r.voter_id, r.player_id)
         if r.year == year:
@@ -224,10 +241,22 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
         # Anonymous ballots count everywhere (stat rows, pre/post, Anonymous line)
         # except gains/losses (only with votes.force_change) and first-time/returning,
         # since an anonymous voter can't be matched to earlier years.
-        first_time = track_ft and vid not in earlier and not is_anon
+        color = ""
+        if not is_anon and vid not in named_last_year:
+            fe = getattr(v, "first_eligible", None)
+            eligible = min(year, first_ballot.get(vid, year))
+            if fe is not None and pd.notna(fe):
+                eligible = min(eligible, int(fe))
+            if eligible == year:
+                color = "teal"
+            elif vid in anon_last_year:
+                color = "purple" if vid in named_past else "brown"
+            else:
+                color = "orange"
+        # First time voters = teal; new and returning = teal + orange (not purple/brown)
+        first_time = track_ft and color == "teal"
         ft_n += first_time
-        # Voted in some earlier year, but not the year before this one
-        returning = vid in earlier and vid not in last_year and not is_anon
+        returning = color == "orange"
         new_or_ret = track_ft and (first_time or returning)
         nr_n += new_or_ret
         is_post = _b(getattr(v, "is_post_announcement", None))
@@ -277,12 +306,13 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 "anon": is_anon,
                 # Anonymous or unverified: listed in the anonymous/unverified sections
                 "hidden": is_anon or _b(getattr(v, "voter_is_unverified", None)),
-                # Named this year, anonymous last year (purple)
-                "was_anon": not is_anon and vid in prev_anon_voters,
+                # Anonymous last year: purple (named ballot before that) or brown (none)
+                "was_anon": color == "purple",
+                "anon_only": color == "brown",
                 # Never link an anonymous ballot: the link could reveal the voter
                 "link": "" if is_anon else _ballot_link(getattr(v, "link_to_ballot", None)),
                 # First-time / returning coloring only from VOTER_COLORS_FROM on
-                "first_time": first_time and color_voters,
+                "first_time": color == "teal" and color_voters,
                 "returning": returning and color_voters,
                 "total": sum(c["selected"] for c in cells),
                 "added": _short_date(getattr(v, "added_date", None)),
@@ -385,10 +415,12 @@ def legend(color_voters: bool = True) -> str:
     ]
     if color_voters:
         items.append('<span><i style="background:var(--ret-bg);box-shadow:inset 0 -3px var(--ret)"></i>'
-                     'Returning voter (skipped last year)</span>')
+                     'Returning voter (no public ballot last year)</span>')
     items += [
         '<span><i style="background:var(--wanon-bg);box-shadow:inset 0 -3px var(--wanon)"></i>'
-        'Anonymous last year, public this year</span>',
+        'Anonymous last year, named in an earlier year</span>',
+        '<span><i style="background:var(--banon-bg);box-shadow:inset 0 -3px var(--banon)"></i>'
+        'Anonymous last year, first named ballot</span>',
         '<span><i style="background:var(--final-bg);box-shadow:inset 0 -3px var(--final-line)"></i>Final year on ballot</span>',
     ]
     return '<div class="legend">' + "".join(items) + "</div>"
@@ -478,7 +510,7 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
         if i == 0 or section(r) != section(rows[i - 1]):
             body.append(band(f"{titles[section(r)]} ({counts[section(r)]})"))
         classes = " ".join(c for c, on in (("ft", r["first_time"]), ("ret", r.get("returning")),
-                                            ("wanon", r.get("was_anon")), ("anon", r["anon"])) if on)
+                                            ("wanon", r.get("was_anon")), ("banon", r.get("anon_only")), ("anon", r["anon"])) if on)
         tds = "".join(
             f'<td class="c {c["state"]}">{"x" if c["selected"] else ""}</td>' for c in r["cells"]
         )
