@@ -301,6 +301,8 @@ def main() -> None:
               # First-time voters are tracked from VOTER_COLORS_FROM on; the first tracked
               # year has no earlier ballots to compare gains/losses against
               show_ft=year >= VOTER_COLORS_FROM, show_changes=year != first_tracked_year,
+              # Private = official total minus the ballots we track (blank without totals)
+              private_n=(max(official_n[year] - collected.get(year, 0), 0) or None) if official_n.get(year) else None,
               official_n=official_n.get(year))
 
     # Players

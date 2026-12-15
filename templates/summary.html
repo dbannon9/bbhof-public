@@ -7,7 +7,8 @@
 </div>
 <p class="note">
   {%- if official_n %}Total Ballot Count: <strong>{{ "{:,}".format(official_n) }}</strong> · {% endif -%}
-  Public Ballot Count: <strong>{{ "{:,}".format(s.total_ballots) }}</strong></p>
+  Public Ballot Count: <strong>{{ "{:,}".format(s.total_ballots) }}</strong>
+  {%- if private_n %} · Private Ballot Count: <strong>{{ "{:,}".format(private_n) }}</strong>{% endif %}</p>
 {% macro dim(text) %}<span class="dim">{{ text }}</span>{% endmacro %}
 {% macro need_pct(n, done_label) -%}
   {%- if n.kind == 'none' %}{{ dim('—') }}
@@ -44,8 +45,12 @@
       <th class="num">% of all ballots ({{ "{:,}".format(official_n) }})</th>
       <th class="num">Total votes</th>
       {% endif %}
-      <th class="num">% of public ballots</th>
-      <th class="num">Public votes</th>
+      <th class="num">% of public ballots (includes anonymous)</th>
+      <th class="num">Public votes (includes anonymous)</th>
+      {% if private_n %}
+      <th class="num">% of private ballots ({{ "{:,}".format(private_n) }})</th>
+      <th class="num">Private votes</th>
+      {% endif %}
       {% if show_ft %}
       <th class="num">% of new and returning voters{% if stats.new_ret_n is not none %} ({{ stats.new_ret_n }}){% endif %}</th>
       {% endif %}
@@ -74,6 +79,12 @@
         {% endif %}
         <td class="num fill" style="--pct:{{ '%.1f' % r.pct }}%">{{ '%.1f' % r.pct }}%</td>
         <td class="num">{{ r.votes }}</td>
+        {% if private_n %}
+        {% if r.off_votes is not none %}{% set pv = r.off_votes - r.votes %}
+        <td class="num fill" style="--pct:{{ '%.1f' % (pv / private_n * 100) }}%">{{ '%.1f' % (pv / private_n * 100) }}%</td>
+        <td class="num">{{ pv }}</td>
+        {% else %}<td class="num"></td><td class="num"></td>{% endif %}
+        {% endif %}
         {% if show_ft %}
         {% if r.nr_pct is not none %}<td class="num fill" style="--pct:{{ '%.1f' % r.nr_pct }}%">{{ '%.1f' % r.nr_pct }}%</td>
         {% else %}<td class="num"></td>{% endif %}
