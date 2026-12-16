@@ -3,7 +3,7 @@
 --stat-bg:#5f4d12;--line:rgba(148,156,170,.22);--text:#e8eefb;--muted:#8ea3c7;
 --new:#2dd4bf;--gain:#4ade80;--lose:#ba0c2f;--lose-text:#f87171;--bar:rgba(96,165,250,.38);
 --new-bg:#0b4a5c;--ret:#fb923c;--ret-bg:#5c3410;--final-bg:#5c0718;--final-line:#ba0c2f;
---wanon:#b57cff;--wanon-bg:#3b2260;--box:#7cc4ff}
+--wanon:#b57cff;--wanon-bg:#3b2260;--banon:#a47551;--banon-bg:#3a2a1c;--box:#7cc4ff}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
 font:14px 'IBM Plex Sans Condensed','Arial Narrow',system-ui,sans-serif}
@@ -140,8 +140,10 @@ line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;vertical-
 .tracker tr.voter td.stick{font-weight:600;font-size:12px}
 .tracker tr.voter td.stick.ft{background:var(--new-bg);color:var(--text);box-shadow:inset 0 -3px var(--new)}
 .tracker tr.voter td.stick.ret{background:var(--ret-bg);color:var(--text);box-shadow:inset 0 -3px var(--ret)}
-/* Anonymous last year, public this year: purple, like the player chart's Anonymous line */
+/* Anonymous last year, named in an earlier year: purple, like the player chart's Anonymous line */
 .tracker tr.voter td.stick.wanon{background:var(--wanon-bg);color:var(--text);box-shadow:inset 0 -3px var(--wanon)}
+/* Anonymous last year, no earlier named ballot: brown */
+.tracker tr.voter td.stick.banon{background:var(--banon-bg);color:var(--text);box-shadow:inset 0 -3px var(--banon)}
 .tracker th.tot,.tracker td.tot{background:var(--panel);font-weight:600;font-size:12px;min-width:56px}
 .tracker th.added,.tracker td.added{background:var(--panel);font-weight:600;font-size:12px;min-width:64px;white-space:nowrap}
 .tracker tr.voter td.stick.anon{font-style:italic;color:var(--muted)}
@@ -155,6 +157,7 @@ line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;vertical-
 .tracker tr.voter:hover td.stick.ft{background:#0e5d73}
 .tracker tr.voter:hover td.stick.ret{background:#734214}
 .tracker tr.voter:hover td.stick.wanon{background:#4c2d7a}
+.tracker tr.voter:hover td.stick.banon{background:#4d3825}
 @media (max-width:600px){
  .tracker .stick{width:120px;min-width:120px;max-width:120px;font-size:12px;padding:0 6px}
  .tracker td.c{width:64px;min-width:64px;height:24px}
