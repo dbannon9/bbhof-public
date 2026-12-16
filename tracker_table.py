@@ -95,12 +95,16 @@ def tracker_data(tables: dict[str, pd.DataFrame], year: int) -> dict[str, pd.Dat
 
     # SQL_EARLIER_VOTERS
     this_year_ids = set(this_year["voter_id"])
-    # Each earlier ballot of this year's voters, with year and is_anonymous
-    earlier = ballots.loc[(ballots["year"] < year) & ballots["voter_id"].isin(this_year_ids),
-                          ["voter_id", "year"]].assign(
-        is_anonymous=ballots["is_anonymous"].fillna(False).astype(bool))
-    last_year = ballots.loc[ballots["year"] == year - 1, ["voter_id"]].assign(
-        is_anonymous=ballots["is_anonymous"].fillna(False).astype(bool))
+    # Each earlier ballot of this year's voters, with year and is_anonymous. Private
+    # ballots (votes unknown, kept out of tables["ballots"]) count here like anonymous ones.
+    private = tables.get("private_ballots")
+    every = ballots.reindex(columns=["voter_id", "year", "is_anonymous"]).assign(
+        is_anonymous=lambda d: d["is_anonymous"].fillna(False).astype(bool))
+    if private is not None and len(private):
+        every = pd.concat([every, private[["voter_id", "year"]].assign(is_anonymous=True)],
+                          ignore_index=True)
+    earlier = every.loc[(every["year"] < year) & every["voter_id"].isin(this_year_ids)]
+    last_year = every.loc[every["year"] == year - 1, ["voter_id", "is_anonymous"]]
 
     return {
         "players": year_players,
@@ -169,8 +173,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
     # Row colors (Danny, Dec 15), for named ballots this year:
     #   named ballot last year (verified or not)            -> no color
     #   first eligible year                                 -> teal (first-time voter)
-    #   anonymous last year, named ballot in an earlier year -> purple
-    #   anonymous last year, no earlier named ballot         -> brown
+    #   anonymous or private last year, named ballot earlier -> purple
+    #   anonymous or private last year, no earlier named one -> brown
     #   anything else (skipped last year, or first tracked
     #   ballot after the first eligible year)               -> orange (returning)
     # First eligible year = the earlier of voters.first_eligible and the first ballot.
@@ -418,9 +422,9 @@ def legend(color_voters: bool = True) -> str:
                      'Returning voter (no public ballot last year)</span>')
     items += [
         '<span><i style="background:var(--wanon-bg);box-shadow:inset 0 -3px var(--wanon)"></i>'
-        'Anonymous last year, named in an earlier year</span>',
+        'Anonymous or private last year, named before</span>',
         '<span><i style="background:var(--banon-bg);box-shadow:inset 0 -3px var(--banon)"></i>'
-        'Anonymous last year, first named ballot</span>',
+        'Anonymous or private last year, first named ballot</span>',
         '<span><i style="background:var(--final-bg);box-shadow:inset 0 -3px var(--final-line)"></i>Final year on ballot</span>',
     ]
     return '<div class="legend">' + "".join(items) + "</div>"

@@ -84,6 +84,20 @@ def load_tables() -> dict[str, pd.DataFrame]:
              f"{str(e).splitlines()[0][:300]}")
     for name in ("ballots", "votes", "bbwaa_ballots"):
         tables[name]["year"] = tables[name]["year"].astype(int)
+    return split_private(tables)
+
+
+def split_private(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Private ballots (ballots.is_private: the voter is on the BBWAA's list but their
+    votes are unknown) are not public ballots, so they leave tables["ballots"] and
+    every count built from it. They are kept in tables["private_ballots"] only for
+    tracker row colors (a private ballot last year counts like an anonymous one)."""
+    b = tables["ballots"]
+    private = b.reindex(columns=["is_private"])["is_private"].fillna(False).astype(bool)
+    tables["private_ballots"] = b.loc[private]
+    tables["ballots"] = b.loc[~private]
+    votes = tables["votes"]
+    tables["votes"] = votes.loc[~votes["ballot_id"].isin(tables["private_ballots"]["ballot_id"])]
     return tables
 
 
