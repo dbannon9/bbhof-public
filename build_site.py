@@ -317,7 +317,10 @@ def main() -> None:
               show_ft=year >= VOTER_COLORS_FROM, show_changes=year != first_tracked_year,
               # Private = official total minus the ballots we track (blank without totals)
               private_n=(max(official_n[year] - collected.get(year, 0), 0) or None) if official_n.get(year) else None,
-              official_n=official_n.get(year))
+              official_n=official_n.get(year),
+              # Total average ballot size = official votes summed / official ballots
+              official_avg=(sum(v for (_, y), v in official_votes.items() if y == year) / official_n[year])
+              if official_n.get(year) else None)
 
     # Players
     on_ballot = tables["bbwaa_ballots"].groupby("player_id")["year"].apply(

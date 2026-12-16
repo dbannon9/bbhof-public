@@ -229,6 +229,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
     groups = ("anon", "pre", "post")
     g_votes = {g: {p["id"]: 0 for p in plist} for g in groups}
     g_n = dict.fromkeys(groups, 0)
+    # Votes cast on each group's ballots (all players), for average ballot size
+    g_ballot_votes = dict.fromkeys(groups, 0)
     # Gained / lost votes within the pre and post groups (chart tooltips)
     g_gained = {g: {p["id"]: 0 for p in plist} for g in ("pre", "post")}
     g_lost = {g: {p["id"]: 0 for p in plist} for g in ("pre", "post")}
@@ -302,6 +304,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 (g_gained if state == "gain" else g_lost)[change_group][pid] += 1
             cells.append({"selected": bool(sel), "state": state})
 
+        for g in in_groups:
+            g_ballot_votes[g] += sum(c["selected"] for c in cells)
         rows.append(
             {
                 "label": label,
@@ -354,7 +358,19 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 "net": gained[pid] - lost[pid],
             }
         )
+    # Ballot count and average ballot size (votes per ballot) for each split.
+    # Pre/post blank before the first year with a split; anonymous blank with none.
+    def split(n, total, on=True):
+        return {"n": n, "avg": total / n if n else None} if on and n else None
+
+    splits = {
+        "public": split(len(rows), sum(r["total"] for r in rows)),
+        "anon": split(g_n["anon"], g_ballot_votes["anon"]),
+        "pre": split(g_n["pre"], g_ballot_votes["pre"], has_split),
+        "post": split(g_n["post"], g_ballot_votes["post"], has_split),
+    }
     return {"year": year, "players": plist, "stats": stats, "rows": rows,
+            "splits": splits,
             "first_time_n": ft_n if track_ft else None,
             "new_ret_n": nr_n if track_ft else None,
             "color_voters": color_voters}
@@ -403,7 +419,7 @@ def summary_stats(m: dict, expected: int | None, collected: int) -> dict:
         })
     return {"rows": rows, "expected": expected, "collected": collected,
             "remaining": remaining, "first_time_n": m.get("first_time_n"),
-            "new_ret_n": m.get("new_ret_n")}
+            "new_ret_n": m.get("new_ret_n"), "splits": m.get("splits", {})}
 
 
 #%% HTML fragment (same markup as app/tracker_table.py; CSS lives in static/style.css)
