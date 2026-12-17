@@ -226,12 +226,13 @@ def voter_chart(ballots: list[dict]) -> str:
 
 # Summary page "Ballot size statistics": groups the histogram's pills pick from
 # (key, label, color, unused, shown at first), same colors as the player chart.
+# Order (Danny): Total, Public, First Time, Pre, Post, Anonymous, then Private (table only).
 SIZE_GROUPS = [
     ("public", "Public", "#4d9bff", None, True),
     ("first", "First Time Voters", "#2ec4b6", None, False),
-    ("anon", "Anonymous", "#b57cff", None, False),
     ("pre", "Pre-Announcement", "#ffd60a", None, False),
     ("post", "Post-Announcement", "#ff4d5e", None, False),
+    ("anon", "Anonymous", "#b57cff", None, False),
 ]
 
 
@@ -256,8 +257,7 @@ def ballot_sizes(sizes: dict[str, list[int]], official_n: int | None, official_v
     private_n = official_n - len(sizes["public"]) if official is not None else 0
     if sizes.get("post") and private_n > 0:
         private_votes = official_votes - sum(sizes["public"])
-        rows.insert(rows.index(next(r for r in rows if r[0] == "Public")) + 1,
-                    ("Private", private_n, private_votes / private_n))
+        rows.append(("Private", private_n, private_votes / private_n))
     return {"rows": rows, "groups": [(k, label, color, None, k == "public") for k, label, color in groups],
             "chart": size_chart(sizes, groups, avg, total_avg, official is not None) if groups else None}
 
