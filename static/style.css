@@ -23,6 +23,9 @@ padding:10px 16px;background:var(--panel);border-bottom:2px solid var(--accent)}
 .site-header nav{display:flex;gap:4px}
 .site-header nav a{padding:6px 10px;border-radius:6px;text-decoration:none;color:var(--muted)}
 .site-header nav a:hover{color:var(--text)}
+.site-header .follow{margin-left:auto;font-size:13px;color:var(--muted)}
+.site-header .follow a{color:var(--text);text-decoration:none;white-space:nowrap}
+.site-header .follow a:hover{text-decoration:underline}
 .site-header nav a.on{color:var(--text);background:rgba(186,12,47,.35)}
 
 .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 20px;margin-bottom:10px}
