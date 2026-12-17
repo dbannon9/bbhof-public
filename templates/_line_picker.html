@@ -1,7 +1,7 @@
 {# Checkboxes that show/hide the chart's lines (static/chart-lines.js). Needs chart_lines.
    pick_one: radio buttons instead (one group at a time); picker_legend: the label. #}
 <fieldset class="line-picker" aria-label="{{ picker_legend or 'Lines on the chart' }}">
-  <legend>{{ picker_legend or 'Show lines for' }}</legend>
+  <legend>{{ picker_legend or 'Show Lines For' }}</legend>
   {% for key, label, color, col, on in chart_lines %}
   <label class="line-opt" style="--c:{{ color }}">
     <input type="{{ 'radio' if pick_one else 'checkbox' }}"{% if pick_one %} name="line-pick"{% endif %} value="{{ key }}"{% if on %} checked{% endif %}><i></i>{{ label }}</label>

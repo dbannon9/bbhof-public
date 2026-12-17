@@ -281,7 +281,7 @@ def size_chart(sizes, groups, avg, total_avg, is_official) -> str:
         paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color="white"), shapes=shapes,
         margin=dict(l=55, r=15, t=15, b=45), height=330, showlegend=False, bargap=0.12,
         hoverlabel=dict(align="left"),
-        xaxis=dict(axis, title="Votes on ballot", dtick=1, range=[-0.6, 10.6], gridcolor="rgba(0,0,0,0)"),
+        xaxis=dict(axis, title="Votes on Ballot", dtick=1, range=[-0.6, 10.6], gridcolor="rgba(0,0,0,0)"),
         yaxis=dict(axis, title="Count of Ballots", rangemode="tozero"),
     )
     return fig.to_html(full_html=False, include_plotlyjs="cdn", div_id="history-chart",

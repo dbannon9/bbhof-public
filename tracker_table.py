@@ -450,7 +450,7 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
     players, stats, rows = m["players"], m["stats"], m["rows"]
     n = len(players)
 
-    head = [f'<th class="stick">{m["year"]} ballots</th>']
+    head = [f'<th class="stick">{m["year"]} Ballots</th>']
     for p in players:
         cls = " ".join(c for c, on in (("new", p["is_new"]), ("last", p["is_last"])) if on)
         name = esc(p["name"])
@@ -461,7 +461,7 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
             f'<th class="{cls}"><span class="ln">{name}</span>'
             f'<span class="yr">{p["ordinal"]}</span></th>'
         )
-    head.append('<th class="tot">Total votes</th>')
+    head.append('<th class="tot">Total Votes</th>')
     head.append('<th class="added">Date Added</th>')
 
     def count_cell(v, kind):
@@ -489,17 +489,17 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
     official = []
     if m.get("official_n"):
         official = [
-            stat_row("% of all ballots", lambda s: maybe_pct(s.get("off_pct"))),
-            stat_row("Total votes", lambda s: f'<td class="c">{"" if s.get("off_votes") is None else s["off_votes"]}</td>'),
+            stat_row("% of All Ballots", lambda s: maybe_pct(s.get("off_pct"))),
+            stat_row("Total Votes", lambda s: f'<td class="c">{"" if s.get("off_votes") is None else s["off_votes"]}</td>'),
         ]
 
     body = official + [
-        stat_row("% of public ballots", lambda s: pct_cell(s["pct"])),
-        stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
-        stat_row("% of new and returning voters" + (f' ({m["new_ret_n"]})' if m.get("new_ret_n") is not None else ""),
+        stat_row("% of Public Ballots", lambda s: pct_cell(s["pct"])),
+        stat_row("Public Votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
+        stat_row("% of New and Returning Voters" + (f' ({m["new_ret_n"]})' if m.get("new_ret_n") is not None else ""),
                  lambda s: maybe_pct(s["nr_pct"])),
-        stat_row("Gained votes", lambda s: count_cell(s["gained"], "gain")),
-        stat_row("Lost votes", lambda s: count_cell(s["lost"], "lose")),
+        stat_row("Gained Votes", lambda s: count_cell(s["gained"], "gain")),
+        stat_row("Lost Votes", lambda s: count_cell(s["lost"], "lose")),
         stat_row("Net +/-", net_cell),
     ]
 

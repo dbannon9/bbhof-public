@@ -24,7 +24,7 @@
   {%- else %}{{ n.votes }}{% endif -%}
 {%- endmacro %}
 <section>
-  <h2>Summary statistics</h2>
+  <h2>Summary Statistics</h2>
   {% if show_needed %}
   <p class="note">
     {% if stats.expected is not none %}
@@ -42,28 +42,28 @@
     <thead><tr>
       <th>Player</th>
       {% if official_n %}
-      <th class="num">% of all ballots ({{ "{:,}".format(official_n) }})</th>
-      <th class="num">Total votes</th>
+      <th class="num">% of All Ballots ({{ "{:,}".format(official_n) }})</th>
+      <th class="num">Total Votes</th>
       {% endif %}
-      <th class="num">% of public ballots (includes anonymous)</th>
-      <th class="num">Public votes (includes anonymous)</th>
+      <th class="num">% of Public Ballots (Includes Anonymous)</th>
+      <th class="num">Public Votes (Includes Anonymous)</th>
       {% if private_n %}
-      <th class="num">% of private ballots ({{ "{:,}".format(private_n) }})</th>
-      <th class="num">Private votes</th>
+      <th class="num">% of Private Ballots ({{ "{:,}".format(private_n) }})</th>
+      <th class="num">Private Votes</th>
       {% endif %}
       {% if show_ft %}
-      <th class="num">% of new and returning voters{% if stats.new_ret_n is not none %} ({{ stats.new_ret_n }}){% endif %}</th>
+      <th class="num">% of New and Returning Voters{% if stats.new_ret_n is not none %} ({{ stats.new_ret_n }}){% endif %}</th>
       {% endif %}
       {% if show_changes %}
-      <th class="num">Gained votes</th>
-      <th class="num">Lost votes</th>
+      <th class="num">Gained Votes</th>
+      <th class="num">Lost Votes</th>
       <th class="num">Net +/-</th>
       {% endif %}
       {% if show_needed %}
-      <th class="num">% needed on remaining ballots for 75%</th>
-      <th class="num">Additional votes needed for 75%</th>
-      <th class="num">% needed on remaining ballots for 5%</th>
-      <th class="num">Additional votes needed for 5%</th>
+      <th class="num">% Needed on Remaining Ballots for 75%</th>
+      <th class="num">Additional Votes Needed for 75%</th>
+      <th class="num">% Needed on Remaining Ballots for 5%</th>
+      <th class="num">Additional Votes Needed for 5%</th>
       {% endif %}
     </tr></thead>
     <tbody>
@@ -107,10 +107,10 @@
   </div>
 </section>
 <section>
-  <h2>Ballot size statistics</h2>
+  <h2>Ballot Size Statistics</h2>
   <div class="size-stats">
     <table class="data">
-      <thead><tr><th>Ballots</th><th class="num">Count</th><th class="num">Average ballot size</th></tr></thead>
+      <thead><tr><th>Ballots</th><th class="num">Count</th><th class="num">Average Ballot Size</th></tr></thead>
       <tbody>
       {% for label, n, avg in sizes.rows %}
         <tr><td>{{ label }}</td><td class="num">{{ "{:,}".format(n) }}</td><td class="num">{{ '%.2f' % avg }}</td></tr>
@@ -120,7 +120,7 @@
     {% if sizes.chart %}
     <div class="chart">
       {{ sizes.chart | safe }}
-      {% with chart_lines = sizes.groups, pick_one = true, picker_legend = 'Show ballots for' %}{% include "_line_picker.html" %}{% endwith %}
+      {% with chart_lines = sizes.groups, pick_one = true, picker_legend = 'Show Ballots For' %}{% include "_line_picker.html" %}{% endwith %}
       <p class="legend-note">Dotted lines: white = total average{% if not official_n %} (public until official totals are in){% endif %}, colored = selected group's average.</p>
     </div>
     {% endif %}
