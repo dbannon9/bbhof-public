@@ -84,7 +84,7 @@ def load_tables() -> dict[str, pd.DataFrame]:
              f"{str(e).splitlines()[0][:300]}")
     for name in ("ballots", "votes", "bbwaa_ballots"):
         tables[name]["year"] = tables[name]["year"].astype(int)
-    return split_private(tables)
+    return stand_in_voters(split_private(tables))
 
 
 def split_private(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
@@ -98,6 +98,37 @@ def split_private(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     tables["ballots"] = b.loc[~private]
     votes = tables["votes"]
     tables["votes"] = votes.loc[~votes["ballot_id"].isin(tables["private_ballots"]["ballot_id"])]
+    return tables
+
+
+def stand_in_voters(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Blank ballots from the BBWAA's "including N blank ballots" are stored as
+    anonymous ballots with no voter (admin Input Final Counts). Every page groups and
+    counts ballots by voter, so each one gets its own stand-in voter here (id = minus
+    the ballot id, named "Anonymous") and then counts like any other anonymous ballot.
+    Nothing is written back to the database."""
+    b = tables["ballots"]
+    missing = b["voter_id"].isna()
+    if not missing.any():
+        return tables
+    stand_in = -b.loc[missing, "ballot_id"].astype(int)
+    b = b.copy()
+    b.loc[missing, "voter_id"] = stand_in
+    b["voter_id"] = b["voter_id"].astype(int)
+    tables["ballots"] = b
+
+    v = tables["votes"].copy()
+    by_ballot = dict(zip(b.loc[missing, "ballot_id"], stand_in))
+    no_voter = v["voter_id"].isna() & v["ballot_id"].isin(by_ballot)
+    v.loc[no_voter, "voter_id"] = v.loc[no_voter, "ballot_id"].map(by_ballot)
+    v = v.loc[v["voter_id"].notna()]  # a vote row with no ballot voter can't be placed
+    v["voter_id"] = v["voter_id"].astype(int)
+    tables["votes"] = v
+
+    extra = pd.DataFrame({"voter_id": stand_in.to_numpy(), "voter_name": "Anonymous",
+                          "voter_first": "", "voter_last": "Anonymous", "is_anonymous": True})
+    tables["voters"] = pd.concat([tables["voters"], extra.reindex(columns=tables["voters"].columns)],
+                                 ignore_index=True)
     return tables
 
 
