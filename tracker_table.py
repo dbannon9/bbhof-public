@@ -229,8 +229,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
     groups = ("anon", "pre", "post")
     g_votes = {g: {p["id"]: 0 for p in plist} for g in groups}
     g_n = dict.fromkeys(groups, 0)
-    # Votes cast on each group's ballots (all players), for average ballot size
-    g_ballot_votes = dict.fromkeys(groups, 0)
+    # Size (votes) of every ballot in each group, for the summary's ballot size stats
+    sizes = {g: [] for g in ("public", "first", "anon", "pre", "post")}
     # Gained / lost votes within the pre and post groups (chart tooltips)
     g_gained = {g: {p["id"]: 0 for p in plist} for g in ("pre", "post")}
     g_lost = {g: {p["id"]: 0 for p in plist} for g in ("pre", "post")}
@@ -304,8 +304,9 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 (g_gained if state == "gain" else g_lost)[change_group][pid] += 1
             cells.append({"selected": bool(sel), "state": state})
 
-        for g in in_groups:
-            g_ballot_votes[g] += sum(c["selected"] for c in cells)
+        size = sum(c["selected"] for c in cells)
+        for g in ["public"] + (["first"] if first_time else []) + in_groups:
+            sizes[g].append(size)
         rows.append(
             {
                 "label": label,
@@ -358,19 +359,13 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 "net": gained[pid] - lost[pid],
             }
         )
-    # Ballot count and average ballot size (votes per ballot) for each split.
-    # Pre/post blank before the first year with a split; anonymous blank with none.
-    def split(n, total, on=True):
-        return {"n": n, "avg": total / n if n else None} if on and n else None
-
-    splits = {
-        "public": split(len(rows), sum(r["total"] for r in rows)),
-        "anon": split(g_n["anon"], g_ballot_votes["anon"]),
-        "pre": split(g_n["pre"], g_ballot_votes["pre"], has_split),
-        "post": split(g_n["post"], g_ballot_votes["post"], has_split),
-    }
+    # Pre/post only from the first year with a split; first time blank in the first tracked year
+    if not has_split:
+        sizes["pre"], sizes["post"] = [], []
+    if not track_ft:
+        sizes["first"] = []
     return {"year": year, "players": plist, "stats": stats, "rows": rows,
-            "splits": splits,
+            "ballot_sizes": sizes,
             "first_time_n": ft_n if track_ft else None,
             "new_ret_n": nr_n if track_ft else None,
             "color_voters": color_voters}
@@ -419,7 +414,7 @@ def summary_stats(m: dict, expected: int | None, collected: int) -> dict:
         })
     return {"rows": rows, "expected": expected, "collected": collected,
             "remaining": remaining, "first_time_n": m.get("first_time_n"),
-            "new_ret_n": m.get("new_ret_n"), "splits": m.get("splits", {})}
+            "new_ret_n": m.get("new_ret_n")}
 
 
 #%% HTML fragment (same markup as app/tracker_table.py; CSS lives in static/style.css)

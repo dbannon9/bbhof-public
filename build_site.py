@@ -224,6 +224,70 @@ def voter_chart(ballots: list[dict]) -> str:
                        config={"displayModeBar": False, "responsive": True})
 
 
+# Summary page "Ballot size statistics": groups the histogram's pills pick from
+# (key, label, color, unused, shown at first), same colors as the player chart.
+SIZE_GROUPS = [
+    ("public", "Public", "#4d9bff", None, True),
+    ("first", "First Time Voters", "#2ec4b6", None, False),
+    ("anon", "Anonymous", "#b57cff", None, False),
+    ("pre", "Pre-Announcement", "#ffd60a", None, False),
+    ("post", "Post-Announcement", "#ff4d5e", None, False),
+]
+
+
+def ballot_sizes(sizes: dict[str, list[int]], official_n: int | None, official_votes: int) -> dict:
+    """Average ballot size per group, and the histogram of ballot sizes (0-10).
+
+    Total average = official BBWAA votes summed / official ballots when the year's
+    official totals are filled in, otherwise the public average. Groups with no
+    ballots (no anonymous ballots, no pre/post split yet, first tracked year for
+    first time voters) are left out of the table and the pills.
+    """
+    groups = [(k, label, color) for k, label, color, _, _ in SIZE_GROUPS if sizes.get(k)]
+    avg = {k: sum(sizes[k]) / len(sizes[k]) for k, _, _ in groups}
+    official = official_votes / official_n if official_n else None
+    total_avg = official if official is not None else avg.get("public")
+    rows = ([("Total", official_n, official)] if official is not None else [])
+    rows += [(label, len(sizes[k]), avg[k]) for k, label, _ in groups]
+    return {"rows": rows, "groups": [(k, label, color, None, k == "public") for k, label, color in groups],
+            "chart": size_chart(sizes, groups, avg, total_avg, official is not None) if groups else None}
+
+
+def size_chart(sizes, groups, avg, total_avg, is_official) -> str:
+    """Histogram of ballot sizes, one bar trace per group (only the picked one shown,
+    static/chart-lines.js). Dotted lines: total average (white, always on) and the
+    picked group's average (its color); they are layout shapes named by group."""
+    total_label = "Total average" if is_official else "Total average (public)"
+    fig = go.Figure()
+    shapes = []
+    for k, label, color in groups:
+        n = len(sizes[k])
+        counts = [sizes[k].count(i) for i in range(11)]
+        fig.add_trace(go.Bar(
+            x=list(range(11)), y=counts, name=label, meta=k, visible=k == "public",
+            marker=dict(color=color, line=dict(width=0)), opacity=0.85,
+            hoverlabel=dict(bgcolor="#0b1730", bordercolor=color, font=dict(color="white")),
+            customdata=[c / n * 100 for c in counts],
+            hovertemplate=(f"<b>%{{x}} vote ballots ({label})</b><br>"
+                           f"%{{y}} ballots · %{{customdata:.1f}}% of {n:,}<br>"
+                           f"{total_label}: {total_avg:.2f}<br>{label} average: {avg[k]:.2f}<extra></extra>"),
+        ))
+        shapes.append(dict(type="line", name=k, visible=k == "public", xref="x", yref="paper",
+                           x0=avg[k], x1=avg[k], y0=0, y1=1, line=dict(color=color, width=2, dash="dot")))
+    shapes.append(dict(type="line", name="total", xref="x", yref="paper", x0=total_avg, x1=total_avg,
+                       y0=0, y1=1, line=dict(color="#ffffff", width=2, dash="dot")))
+    axis = dict(color="white", gridcolor="rgba(148,156,170,.25)", linecolor=GRID, zeroline=False)
+    fig.update_layout(
+        paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color="white"), shapes=shapes,
+        margin=dict(l=55, r=15, t=15, b=45), height=330, showlegend=False, bargap=0.12,
+        hoverlabel=dict(align="left"),
+        xaxis=dict(axis, title="Votes on ballot", dtick=1, range=[-0.6, 10.6], gridcolor="rgba(0,0,0,0)"),
+        yaxis=dict(axis, title="Count of Ballots", rangemode="tozero"),
+    )
+    return fig.to_html(full_html=False, include_plotlyjs="cdn", div_id="history-chart",
+                       config={"displayModeBar": False, "responsive": True})
+
+
 #%% Build
 # --------------------------------------------------------------------------
 def main() -> None:
@@ -318,9 +382,8 @@ def main() -> None:
               # Private = official total minus the ballots we track (blank without totals)
               private_n=(max(official_n[year] - collected.get(year, 0), 0) or None) if official_n.get(year) else None,
               official_n=official_n.get(year),
-              # Total average ballot size = official votes summed / official ballots
-              official_avg=(sum(v for (_, y), v in official_votes.items() if y == year) / official_n[year])
-              if official_n.get(year) else None)
+              sizes=ballot_sizes(model["ballot_sizes"], official_n.get(year),
+                                 sum(v for (_, y), v in official_votes.items() if y == year)))
 
     # Players
     on_ballot = tables["bbwaa_ballots"].groupby("player_id")["year"].apply(

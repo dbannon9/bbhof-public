@@ -9,7 +9,6 @@
   {%- if official_n %}Total Ballot Count: <strong>{{ "{:,}".format(official_n) }}</strong> · {% endif -%}
   Public Ballot Count: <strong>{{ "{:,}".format(s.total_ballots) }}</strong>
   {%- if private_n %} · Private Ballot Count: <strong>{{ "{:,}".format(private_n) }}</strong>{% endif %}</p>
-{% set splits = [('anon', 'anonymous'), ('pre', 'pre-announcement'), ('post', 'post-announcement')] %}
 {% macro dim(text) %}<span class="dim">{{ text }}</span>{% endmacro %}
 {% macro need_pct(n, done_label) -%}
   {%- if n.kind == 'none' %}{{ dim('—') }}
@@ -52,9 +51,6 @@
       <th class="num">% of private ballots ({{ "{:,}".format(private_n) }})</th>
       <th class="num">Private votes</th>
       {% endif %}
-      {% for key, label in splits %}{% if stats.splits[key] %}
-      <th class="num">% of {{ label }} ballots ({{ "{:,}".format(stats.splits[key].n) }})</th>
-      {% endif %}{% endfor %}
       {% if show_ft %}
       <th class="num">% of new and returning voters{% if stats.new_ret_n is not none %} ({{ stats.new_ret_n }}){% endif %}</th>
       {% endif %}
@@ -89,10 +85,6 @@
         <td class="num">{{ pv }}</td>
         {% else %}<td class="num"></td><td class="num"></td>{% endif %}
         {% endif %}
-        {% for key, label in splits %}{% if stats.splits[key] %}{% set v = r[key ~ '_pct'] %}
-        {% if v is not none %}<td class="num fill" style="--pct:{{ '%.1f' % v }}%">{{ '%.1f' % v }}%</td>
-        {% else %}<td class="num"></td>{% endif %}
-        {% endif %}{% endfor %}
         {% if show_ft %}
         {% if r.nr_pct is not none %}<td class="num fill" style="--pct:{{ '%.1f' % r.nr_pct }}%">{{ '%.1f' % r.nr_pct }}%</td>
         {% else %}<td class="num"></td>{% endif %}
@@ -114,28 +106,25 @@
   </table>
   </div>
 </section>
-<section class="narrow">
-  <h2>Average ballot size</h2>
-  <table class="data">
-    <thead><tr><th>Ballots</th><th class="num">Average votes per ballot</th></tr></thead>
-    <tbody>
-    {% if official_avg is not none %}<tr><td>Total ({{ "{:,}".format(official_n) }})</td><td class="num">{{ '%.2f' % official_avg }}</td></tr>{% endif %}
-    {% for key, label in [('public', 'Public (includes anonymous)'), ('anon', 'Anonymous'), ('pre', 'Pre-Announcement'), ('post', 'Post-Announcement')] %}
-    {% set sp = stats.splits[key] %}{% if sp %}
-      <tr><td>{{ label }} ({{ "{:,}".format(sp.n) }})</td><td class="num">{{ '%.2f' % sp.avg }}</td></tr>
-    {% endif %}{% endfor %}
-    </tbody>
-  </table>
+<section>
+  <h2>Ballot size statistics</h2>
+  <div class="size-stats">
+    <table class="data">
+      <thead><tr><th>Ballots</th><th class="num">Count</th><th class="num">Average ballot size</th></tr></thead>
+      <tbody>
+      {% for label, n, avg in sizes.rows %}
+        <tr><td>{{ label }}</td><td class="num">{{ "{:,}".format(n) }}</td><td class="num">{{ '%.2f' % avg }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if sizes.chart %}
+    <div class="chart">
+      {{ sizes.chart | safe }}
+      {% with chart_lines = sizes.groups, pick_one = true, picker_legend = 'Show ballots for' %}{% include "_line_picker.html" %}{% endwith %}
+      <p class="legend-note">Dotted lines: white = total average{% if not official_n %} (public until official totals are in){% endif %}, colored = selected group's average.</p>
+    </div>
+    {% endif %}
+  </div>
 </section>
-<section class="narrow">
-  <h2>Votes per ballot</h2>
-  <table class="data">
-    <thead><tr><th>Vote Counts</th><th class="num">Ballots</th></tr></thead>
-    <tbody>
-    {% for d in s.distribution %}
-      <tr><td>{{ d.vote_count }} Vote Ballots</td><td class="num">{{ d.num_voters }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</section>
+<script src="{{ root }}static/chart-lines.js"></script>
 {% endblock %}
