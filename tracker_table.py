@@ -229,6 +229,8 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
     groups = ("anon", "pre", "post")
     g_votes = {g: {p["id"]: 0 for p in plist} for g in groups}
     g_n = dict.fromkeys(groups, 0)
+    # Size (votes) of every ballot in each group, for the summary's ballot size stats
+    sizes = {g: [] for g in ("public", "first", "anon", "pre", "post")}
     # Gained / lost votes within the pre and post groups (chart tooltips)
     g_gained = {g: {p["id"]: 0 for p in plist} for g in ("pre", "post")}
     g_lost = {g: {p["id"]: 0 for p in plist} for g in ("pre", "post")}
@@ -302,6 +304,9 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 (g_gained if state == "gain" else g_lost)[change_group][pid] += 1
             cells.append({"selected": bool(sel), "state": state})
 
+        size = sum(c["selected"] for c in cells)
+        for g in ["public"] + (["first"] if first_time else []) + in_groups:
+            sizes[g].append(size)
         rows.append(
             {
                 "label": label,
@@ -354,7 +359,13 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
                 "net": gained[pid] - lost[pid],
             }
         )
+    # Pre/post only from the first year with a split; first time blank in the first tracked year
+    if not has_split:
+        sizes["pre"], sizes["post"] = [], []
+    if not track_ft:
+        sizes["first"] = []
     return {"year": year, "players": plist, "stats": stats, "rows": rows,
+            "ballot_sizes": sizes,
             "first_time_n": ft_n if track_ft else None,
             "new_ret_n": nr_n if track_ft else None,
             "color_voters": color_voters}
@@ -439,7 +450,7 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
     players, stats, rows = m["players"], m["stats"], m["rows"]
     n = len(players)
 
-    head = [f'<th class="stick">{m["year"]} ballots</th>']
+    head = [f'<th class="stick">{m["year"]} Ballots</th>']
     for p in players:
         cls = " ".join(c for c, on in (("new", p["is_new"]), ("last", p["is_last"])) if on)
         name = esc(p["name"])
@@ -450,7 +461,7 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
             f'<th class="{cls}"><span class="ln">{name}</span>'
             f'<span class="yr">{p["ordinal"]}</span></th>'
         )
-    head.append('<th class="tot">Total votes</th>')
+    head.append('<th class="tot">Total Votes</th>')
     head.append('<th class="added">Date Added</th>')
 
     def count_cell(v, kind):
@@ -478,17 +489,17 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
     official = []
     if m.get("official_n"):
         official = [
-            stat_row("% of all ballots", lambda s: maybe_pct(s.get("off_pct"))),
-            stat_row("Total votes", lambda s: f'<td class="c">{"" if s.get("off_votes") is None else s["off_votes"]}</td>'),
+            stat_row("% of All Ballots", lambda s: maybe_pct(s.get("off_pct"))),
+            stat_row("Total Votes", lambda s: f'<td class="c">{"" if s.get("off_votes") is None else s["off_votes"]}</td>'),
         ]
 
     body = official + [
-        stat_row("% of public ballots", lambda s: pct_cell(s["pct"])),
-        stat_row("Public votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
-        stat_row("% of new and returning voters" + (f' ({m["new_ret_n"]})' if m.get("new_ret_n") is not None else ""),
+        stat_row("% of Public Ballots", lambda s: pct_cell(s["pct"])),
+        stat_row("Public Votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
+        stat_row("% of New and Returning Voters" + (f' ({m["new_ret_n"]})' if m.get("new_ret_n") is not None else ""),
                  lambda s: maybe_pct(s["nr_pct"])),
-        stat_row("Gained votes", lambda s: count_cell(s["gained"], "gain")),
-        stat_row("Lost votes", lambda s: count_cell(s["lost"], "lose")),
+        stat_row("Gained Votes", lambda s: count_cell(s["gained"], "gain")),
+        stat_row("Lost Votes", lambda s: count_cell(s["lost"], "lose")),
         stat_row("Net +/-", net_cell),
     ]
 
