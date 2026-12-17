@@ -242,6 +242,10 @@ def ballot_sizes(sizes: dict[str, list[int]], official_n: int | None, official_v
     official totals are filled in, otherwise the public average. Groups with no
     ballots (no anonymous ballots, no pre/post split yet, first tracked year for
     first time voters) are left out of the table and the pills.
+
+    Private (table only; no per-ballot data) = official minus public, ballots and
+    votes, shown like pre/post only in years with a pre/post split, and only when
+    the official totals are filled in.
     """
     groups = [(k, label, color) for k, label, color, _, _ in SIZE_GROUPS if sizes.get(k)]
     avg = {k: sum(sizes[k]) / len(sizes[k]) for k, _, _ in groups}
@@ -249,6 +253,11 @@ def ballot_sizes(sizes: dict[str, list[int]], official_n: int | None, official_v
     total_avg = official if official is not None else avg.get("public")
     rows = ([("Total", official_n, official)] if official is not None else [])
     rows += [(label, len(sizes[k]), avg[k]) for k, label, _ in groups]
+    private_n = official_n - len(sizes["public"]) if official is not None else 0
+    if sizes.get("post") and private_n > 0:
+        private_votes = official_votes - sum(sizes["public"])
+        rows.insert(rows.index(next(r for r in rows if r[0] == "Public")) + 1,
+                    ("Private", private_n, private_votes / private_n))
     return {"rows": rows, "groups": [(k, label, color, None, k == "public") for k, label, color in groups],
             "chart": size_chart(sizes, groups, avg, total_avg, official is not None) if groups else None}
 
