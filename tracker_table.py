@@ -166,10 +166,13 @@ def build_model(data: dict[str, pd.DataFrame], year: int, first_tracked_year: in
     """
     track_ft = first_tracked_year is None or year != first_tracked_year
     color_voters = year >= VOTER_COLORS_FROM
-    has_split = split_from is not None and year >= split_from
     players = data["players"]
     ballots = data["ballots"]
     voters = data["voters"]
+    # Pre/post split only once this year has post-announcement ballots (Danny: no
+    # pre-announcement summary until after announcement day)
+    has_split = (split_from is not None and year >= split_from and "is_post_announcement" in voters
+                 and voters["is_post_announcement"].fillna(False).astype(bool).any())
     # Row colors (Danny, Dec 15), for named ballots this year:
     #   named ballot last year (verified or not)            -> no color
     #   first eligible year                                 -> teal (first-time voter)
@@ -490,7 +493,7 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
     official = []
     if m.get("official_n"):
         official = [
-            stat_row("% of All Ballots", lambda s: maybe_pct(s.get("off_pct"))),
+            stat_row("Total %", lambda s: maybe_pct(s.get("off_pct"))),
             stat_row("Total Votes", lambda s: f'<td class="c">{"" if s.get("off_votes") is None else s["off_votes"]}</td>'),
         ]
 
