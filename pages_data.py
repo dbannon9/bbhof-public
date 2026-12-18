@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from tracker_table import _sort_text
+from tracker_table import _max_years, _sort_text
 
 
 def selected(votes: pd.DataFrame) -> pd.Series:
@@ -121,7 +121,10 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
 
     Each player also gets a change against the voter's ballot the year before, as on
     the tracker: "gain" (ticked now, not then) or "lose" (ticked then, not now). Only
-    the year immediately before counts, and only when both ballots are named."""
+    the year immediately before counts, and only when both ballots are named.
+
+    "first" / "final" mark a player's first and last possible year on the ballot,
+    by the same rule as the tracker (first_year_on_ballot and the 10/15-year limit)."""
     mine = tables["ballots"].loc[tables["ballots"]["voter_id"] == voter_id]
     ballots = _named(mine).sort_values("year", ascending=False)
     votes, bbwaa, players = tables["votes"], tables["bbwaa_ballots"], tables["players"]
@@ -152,6 +155,13 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
         forced = set(bv.loc[bv.reindex(columns=["force_change"])["force_change"]
                             .fillna(False).astype(bool), "player_id"])
 
+        def first_final(pid):
+            fy = first_year.get(pid)
+            if pd.isna(fy):
+                return False, False
+            fy, y = int(fy), int(b.year)
+            return fy == y, y - fy + 1 == _max_years(y, fy)
+
         def change(pid):
             now = pid in picked
             if pid not in prev:
@@ -160,7 +170,8 @@ def voter_ballots(tables: dict[str, pd.DataFrame], voter_id) -> list[dict]:
 
         rows = sorted(
             ({"id": pid, "name": str(names.get(pid, "")), "selected": pid in picked,
-              "change": change(pid)} for pid in on_ballot),
+              "change": change(pid), "first": ff[0], "final": ff[1]}
+             for pid in on_ballot for ff in [first_final(pid)]),
             key=lambda r: sort_keys.get(r["id"], ("", "", r["name"])),
         )
         out.append({

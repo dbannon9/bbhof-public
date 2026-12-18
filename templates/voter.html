@@ -32,9 +32,13 @@
   {% set n = b.players | length %}
   <ul class="ballot-grid" style="--r3:{{ [(n + 2) // 3, 1] | max }};--r2:{{ [(n + 1) // 2, 1] | max }}">
     {% for p in b.players %}
-    <li class="{{ 'on' if p.selected else '' }} {{ p.change }}"{% if p.change %} title="{{ 'Gained vote: not picked the year before' if p.change == 'gain' else 'Lost vote: picked the year before' }}"{% endif %}>
+    {% set tips = [] %}
+    {%- if p.change == 'gain' %}{% set _ = tips.append('Gained vote: not picked the year before') %}{% elif p.change == 'lose' %}{% set _ = tips.append('Lost vote: picked the year before') %}{% endif %}
+    {%- if p.first %}{% set _ = tips.append('First year on the ballot') %}{% endif %}
+    {%- if p.final %}{% set _ = tips.append('Final year on the ballot') %}{% endif %}
+    <li class="{{ 'on' if p.selected else '' }} {{ p.change }}{{ ' first' if p.first }}{{ ' final' if p.final }}"{% if tips %} title="{{ tips | join('; ') }}"{% endif %}>
       <span class="box" role="img" aria-label="{{ 'voted for' if p.selected else 'not voted for' }}">{% if p.selected %}✓{% endif %}</span>
-      {% if p.slug %}<a href="{{ root }}players/{{ p.slug }}/">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}
+      {% if p.slug %}<a href="{{ root }}players/{{ p.slug }}/">{{ p.name }}</a>{% else %}<span class="pname">{{ p.name }}</span>{% endif %}
     </li>
     {% endfor %}
   </ul>
@@ -45,8 +49,13 @@
   <h2>Votes by Year</h2>
   <section class="chart">{{ chart | safe }}</section>
   {% include "_line_picker.html" %}
-  <p class="legend-note"><span class="gain">Green</span>: gained vote (not picked the year before).
-    <span class="lose">Red</span>: lost vote (picked the year before).</p>
+  <h3 class="key-head">Key</h3>
+  <ul class="ballot-grid ballot-key">
+    <li class="on gain" title="Not picked the year before"><span class="box">✓</span>Gained Vote</li>
+    <li class="lose" title="Picked the year before"><span class="box"></span>Lost Vote</li>
+    <li class="first"><span class="pname">First Year Candidate</span></li>
+    <li class="final"><span class="pname">Final Year Candidate</span></li>
+  </ul>
 </aside>
 </div>
 <script src="{{ root }}static/voters.js"></script>
