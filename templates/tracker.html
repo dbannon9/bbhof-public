@@ -10,7 +10,8 @@
       {%- else %}{{ "{:,}".format(official_n) }}{% endif %}</strong></p>{% endif %}
     {% if expected and not official_n %}<p class="expected">Expected Ballots: <strong>{{ "{:,}".format(expected) }}</strong></p>{% endif %}
     <p class="expected">Public Ballots{% if as_of %} as of {{ as_of }}{% endif %}: <strong>{{ "{:,}".format(collected) }}</strong>
-      ({{ "{:,}".format(verified[0]) }} Verified, {{ "{:,}".format(verified[1]) }} Unverified)</p>
+      {%- if before_drop %} ({{ "{:,}".format(verified[0]) }} Fully Public, {{ "{:,}".format(verified[1]) }} Anonymous)
+      {%- else %} ({{ "{:,}".format(verified[0]) }} Verified, {{ "{:,}".format(verified[1]) }} Unverified){% endif %}</p>
   </div>
 </div>
 {{ table | safe }}

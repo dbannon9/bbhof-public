@@ -42,17 +42,17 @@
     <thead><tr>
       <th>Player</th>
       {% if official_n %}
-      <th class="num">% of All Ballots ({{ "{:,}".format(official_n) }})</th>
+      <th class="num">Total % ({{ "{:,}".format(official_n) }})</th>
       <th class="num">Total Votes</th>
       {% endif %}
-      <th class="num">% of Public Ballots (Includes Anonymous)</th>
-      <th class="num">Public Votes (Includes Anonymous)</th>
+      <th class="num">Public %</th>
+      <th class="num">Public Votes</th>
       {% if private_n %}
-      <th class="num">% of Private Ballots ({{ "{:,}".format(private_n) }})</th>
+      <th class="num">Private % ({{ "{:,}".format(private_n) }})</th>
       <th class="num">Private Votes</th>
       {% endif %}
       {% if show_ft %}
-      <th class="num">% of New and Returning Voters{% if stats.new_ret_n is not none %} ({{ stats.new_ret_n }}){% endif %}</th>
+      <th class="num">First-time and Newly Returning %{% if stats.new_ret_n is not none %} ({{ stats.new_ret_n }}){% endif %}</th>
       {% endif %}
       {% if show_changes %}
       <th class="num">Gained Votes</th>

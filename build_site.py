@@ -321,7 +321,7 @@ def size_chart(sizes, groups, avg, total_avg, is_official) -> str:
         paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color="white"), shapes=shapes,
         margin=dict(l=55, r=15, t=15, b=45), height=330, showlegend=False, bargap=0.12,
         hoverlabel=dict(align="left"),
-        xaxis=dict(axis, title="Votes on Ballot", dtick=1, range=[-0.6, 10.6], gridcolor="rgba(0,0,0,0)"),
+        xaxis=dict(axis, title="Votes per Ballot", dtick=1, range=[-0.6, 10.6], gridcolor="rgba(0,0,0,0)"),
         yaxis=dict(axis, title="Count of Ballots", rangemode="tozero"),
     )
     return fig.to_html(full_html=False, include_plotlyjs="cdn", div_id="history-chart",
@@ -383,6 +383,19 @@ def main() -> None:
     today = datetime.now(ZoneInfo("America/New_York"))
     as_of = f"{today:%B} {today.day}, {today.year}"
 
+    # Has the BBWAA released this year's ballots yet (announcement_date reached)? Before then
+    # nothing can be verified, so the tracker says Fully Public/Anonymous instead of
+    # Verified/Unverified. A year with no announcement date counts as released, except the
+    # latest year.
+    announce = {
+        int(r.year): pd.Timestamp(r.announcement_date).date()
+        for r in tables["ballot_year"].reindex(columns=["year", "announcement_date"]).itertuples(index=False)
+        if pd.notna(r.announcement_date)
+    }
+
+    def before_drop(y):
+        return today.date() < announce[y] if y in announce else y == latest
+
     # Official BBWAA results, for years where they are filled in
     official_n, official_votes = official_results(tables)
 
@@ -396,6 +409,7 @@ def main() -> None:
     for year in years:
         model = build_model(tracker_data(tables, year), year, first_tracked_year, split_from)
         model["official_n"] = official_n.get(year)
+        model["before_drop"] = before_drop(year)
         for pl, st in zip(model["players"], model["stats"]):
             v = official_votes.get((pl["id"], year)) if model["official_n"] else None
             st["off_votes"] = v
@@ -410,7 +424,7 @@ def main() -> None:
             vlinks = {vid: f"{root}voters/{s}/" for vid, s in vslugs.items()}
             write(rel, "tracker.html", page="tracker", year=year,
                   expected=expected.get(year), collected=collected.get(year, 0),
-                  verified=verified.get(year, (0, 0)), bbwaa_link=bbwaa_link.get(year),
+                  verified=verified.get(year, (0, 0)), before_drop=model["before_drop"], bbwaa_link=bbwaa_link.get(year),
                   as_of=as_of if year == latest else None, official_n=official_n.get(year), table=render_table(model, links, vlinks))
         write(f"summary/{year}", "summary.html", page="summary", year=year,
               s=year_summary(tables, year), slugs=slugs,
