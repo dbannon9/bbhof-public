@@ -27,12 +27,12 @@
           <td><a class="plink" href="{{ root }}tracker/{{ h.year }}/" target="_blank" rel="noopener">{{ h.year }}</a></td>
           {% if show_official %}
           {% if h.off_votes is not none %}
-          <td class="num fill" style="--pct:{{ '%.1f' % h.off_pct }}%">{{ '%.1f' % h.off_pct }}%</td>
+          <td class="num fill" style="--pct:{{ h.off_pct|fixed(1) }}%">{{ h.off_pct|fixed(1) }}%</td>
           <td class="num">{{ h.off_votes }}</td>
           {% else %}<td class="num"></td><td class="num"></td>{% endif %}
           {% endif %}
           {% if h.percentage == h.percentage %}
-          <td class="num fill" style="--pct:{{ '%.1f' % h.percentage }}%">{{ '%.1f' % h.percentage }}%</td>
+          <td class="num fill" style="--pct:{{ h.percentage|fixed(1) }}%">{{ h.percentage|fixed(1) }}%</td>
           {% else %}<td class="num"></td>{% endif %}
           <td class="num">{{ h.vote_count }}</td>
           <td class="num{% if h.gained %} net-pos{% endif %}">{{ h.gained }}</td>

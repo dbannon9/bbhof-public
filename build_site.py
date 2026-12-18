@@ -37,7 +37,7 @@ from sqlalchemy import create_engine
 
 from pages_data import (official_results, player_history, total_ballots_by_year, voter_ballots,
                         voters_with_pages, year_summary)
-from tracker_table import (_ballot_link, _short_date, build_model, render_table,
+from tracker_table import (_ballot_link, fixed, _short_date, build_model, render_table,
                            summary_stats, tracker_data, VOTER_COLORS_FROM)
 
 HERE = Path(__file__).resolve().parent
@@ -190,16 +190,19 @@ def history_chart(history: pd.DataFrame) -> str:
     fig = go.Figure()
     for key, label, color, col, on in CHART_LINES:
         ys = [None if v is None or v != v else float(v) for v in data[col]]
-        extra, custom = "", None
+        # Tooltip numbers are formatted here (halves round up); Plotly's own
+        # formatting would round some halves down
+        custom = [["" if y is None else fixed(y)] for y in ys]
+        extra = ""
         if key in CHART_CHANGES:
             g, l = CHART_CHANGES[key]
-            custom = [[_count(a), _count(b)] for a, b in zip(data[g], data[l])]
-            extra = "<br>Gained: %{customdata[0]} · Lost: %{customdata[1]}"
+            custom = [c + [_count(a), _count(b)] for c, a, b in zip(custom, data[g], data[l])]
+            extra = "<br>Gained: %{customdata[1]} · Lost: %{customdata[2]}"
         fig.add_trace(go.Scatter(
             x=data["year"], y=ys, mode="lines+markers", name=label, meta=key,
             visible=True if on else False, connectgaps=False,
             line=dict(color=color, width=2.5), marker=dict(size=7), customdata=custom,
-            hovertemplate=f"{label}<br>%{{x}}: %{{y:.1f}}%{extra}<extra></extra>",
+            hovertemplate=f"{label}<br>%{{x}}: %{{customdata[0]}}%{extra}<extra></extra>",
         ))
     fig.add_hline(y=75, line=dict(color=GRID, dash="dash"),
                   annotation_text="75% to be elected", annotation_font_color="white")
@@ -307,10 +310,10 @@ def size_chart(sizes, groups, avg, total_avg, is_official) -> str:
             x=list(range(11)), y=counts, name=label, meta=k, visible=k == "public",
             marker=dict(color=color, line=dict(width=0)), opacity=0.85,
             hoverlabel=dict(bgcolor="#0b1730", bordercolor=color, font=dict(color="white")),
-            customdata=[c / n * 100 for c in counts],
+            customdata=[fixed(c / n * 100) for c in counts],
             hovertemplate=(f"<b>%{{x}} vote ballots ({label})</b><br>"
-                           f"%{{y}} ballots · %{{customdata:.1f}}% of {n:,}<br>"
-                           f"{total_label}: {total_avg:.2f}<br>{label} average: {avg[k]:.2f}<extra></extra>"),
+                           f"%{{y}} ballots · %{{customdata}}% of {n:,}<br>"
+                           f"{total_label}: {fixed(total_avg, 2)}<br>{label} average: {fixed(avg[k], 2)}<extra></extra>"),
         ))
         shapes.append(dict(type="line", name=k, visible=k == "public", xref="x", yref="paper",
                            x0=avg[k], x1=avg[k], y0=0, y1=1, line=dict(color=color, width=2, dash="dot")))
@@ -343,6 +346,7 @@ def main() -> None:
 
     env = Environment(loader=FileSystemLoader(HERE / "templates"),
                       autoescape=select_autoescape(["html"]))
+    env.filters["fixed"] = fixed  # {{ x|fixed(1) }}: halves round up, unlike '%.1f'
     # Changes with style.css, so browsers fetch the new file after each style change
     css_version = hashlib.sha1((HERE / "static" / "style.css").read_bytes()).hexdigest()[:8]
     env.globals.update(site_title=SITE_TITLE, years=years, latest=latest, css_version=css_version)
