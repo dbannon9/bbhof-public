@@ -419,9 +419,10 @@ def summary_stats(m: dict, expected: int | None, collected: int) -> dict:
 
 #%% HTML fragment (same markup as app/tracker_table.py; CSS lives in static/style.css)
 # --------------------------------------------------------------------------
-def legend(color_voters: bool = True) -> str:
+def legend(color_voters: bool = True, year: int | None = None) -> str:
     """Color key above the grid. Before VOTER_COLORS_FROM there is no first-time
     or returning voter coloring, so the key only names first year on ballot."""
+    last = str(year - 1) if year else "last year"
     first = ("First-time voter / first year on ballot" if color_voters else "First year on ballot")
     items = [
         '<span><i style="background:var(--gain)"></i>Gained vote</span>',
@@ -430,12 +431,12 @@ def legend(color_voters: bool = True) -> str:
     ]
     if color_voters:
         items.append('<span><i style="background:var(--ret-bg);box-shadow:inset 0 -3px var(--ret)"></i>'
-                     'Returning voter (no public ballot last year)</span>')
+                     f'Returning Voter (did not vote in {last})</span>')
     items += [
         '<span><i style="background:var(--wanon-bg);box-shadow:inset 0 -3px var(--wanon)"></i>'
-        'Anonymous or private last year, named before</span>',
+        f'Not public in {last}</span>',
         '<span><i style="background:var(--banon-bg);box-shadow:inset 0 -3px var(--banon)"></i>'
-        'Anonymous or private last year, first named ballot</span>',
+        'First-time public</span>',
         '<span><i style="background:var(--final-bg);box-shadow:inset 0 -3px var(--final-line)"></i>Final year on ballot</span>',
     ]
     return '<div class="legend">' + "".join(items) + "</div>"
@@ -494,9 +495,9 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
         ]
 
     body = official + [
-        stat_row("% of Public Ballots", lambda s: pct_cell(s["pct"])),
+        stat_row("Public %", lambda s: pct_cell(s["pct"])),
         stat_row("Public Votes", lambda s: f'<td class="c">{s["votes"]}</td>'),
-        stat_row("% of New and Returning Voters" + (f' ({m["new_ret_n"]})' if m.get("new_ret_n") is not None else ""),
+        stat_row("First-time and Newly Returning %" + (f' ({m["new_ret_n"]})' if m.get("new_ret_n") is not None else ""),
                  lambda s: maybe_pct(s["nr_pct"])),
         stat_row("Gained Votes", lambda s: count_cell(s["gained"], "gain")),
         stat_row("Lost Votes", lambda s: count_cell(s["lost"], "lose")),
@@ -513,7 +514,9 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
     titles = {
         (False, False): "Pre-Announcement Public Ballots",
         (False, True): "Post-Announcement Public Ballots",
-        (True, False): "Pre-Announcement Anonymous/Unverified Ballots",
+        # Before the BBWAA releases its ballots nothing can be verified yet
+        (True, False): ("Pre-Announcement Anonymous Ballots" if m.get("before_drop")
+                        else "Pre-Announcement Anonymous/Unverified Ballots"),
         (True, True): "Post-Announcement Anonymous/Unverified Ballots",
     }
     counts = {}
@@ -542,6 +545,6 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
         )
 
     return (
-        f"{legend(m.get('color_voters', True))}<div class='wrap'><table class='tracker'><thead><tr>{''.join(head)}</tr></thead>"
+        f"{legend(m.get('color_voters', True), m.get('year'))}<div class='wrap'><table class='tracker'><thead><tr>{''.join(head)}</tr></thead>"
         f"<tbody>{''.join(body)}</tbody></table></div>"
     )
