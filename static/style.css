@@ -209,11 +209,13 @@ display:inline-flex;align-items:center;justify-content:center;font-size:12px;lin
 /* First-year candidates in italics, final-year candidates underlined */
 .ballot-grid li.first a,.ballot-grid li.first .pname{font-style:italic;padding-right:2px}
 .ballot-grid li.final a,.ballot-grid li.final .pname{text-decoration:underline;text-underline-offset:3px}
-/* Key under the voter chart: sample ballot entries, one per row */
-.key-head{margin:14px 0 6px;font-size:14px}
-.ballot-key{grid-template-columns:1fr;grid-template-rows:none;grid-auto-flow:row;font-size:13px}
+/* Voter page: "Ballots" heading with the key beside it, frozen at the top while scrolling */
+.ballots-head{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;
+align-items:baseline;justify-content:space-between;gap:4px 16px;margin:16px 0 8px;padding-top:6px;
+border-bottom:2px solid var(--accent)}
+.ballots-head h2{margin:0;padding-bottom:6px;border:0}
+.ballot-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;padding-bottom:6px}
 .ballot-key li{color:var(--text)}
-.ballot-key li.first,.ballot-key li.final{padding-left:24px}
 .legend-note{color:var(--muted);font-size:12px;margin:6px 0 0}
 .legend-note .gain{color:var(--gain);font-weight:600}
 .legend-note .lose{color:var(--lose-text);font-weight:600}

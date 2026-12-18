@@ -17,7 +17,15 @@
   {%- if ballots | length > 1 %}, {{ ballots[-1].year }}–{{ ballots[0].year }}{% else %} ({{ ballots[0].year }}){% endif %}</p>
 <div class="voter-cols">
 <div class="voter-ballots">
-<h2>Ballots</h2>
+<div class="ballots-head">
+  <h2>Ballots</h2>
+  <ul class="ballot-grid ballot-key" aria-label="Key">
+    <li class="on gain" title="Not picked the year before"><span class="box">✓</span>Gained Vote</li>
+    <li class="lose" title="Picked the year before"><span class="box"></span>Lost Vote</li>
+    <li class="first"><span class="pname">First Year Candidate</span></li>
+    <li class="final"><span class="pname">Final Year Candidate</span></li>
+  </ul>
+</div>
 {% for b in ballots %}
 <section class="ballot" id="y{{ b.year }}">
   <div class="ballot-head">
@@ -49,13 +57,6 @@
   <h2>Votes by Year</h2>
   <section class="chart">{{ chart | safe }}</section>
   {% include "_line_picker.html" %}
-  <h3 class="key-head">Key</h3>
-  <ul class="ballot-grid ballot-key">
-    <li class="on gain" title="Not picked the year before"><span class="box">✓</span>Gained Vote</li>
-    <li class="lose" title="Picked the year before"><span class="box"></span>Lost Vote</li>
-    <li class="first"><span class="pname">First Year Candidate</span></li>
-    <li class="final"><span class="pname">Final Year Candidate</span></li>
-  </ul>
 </aside>
 </div>
 <script src="{{ root }}static/voters.js"></script>
