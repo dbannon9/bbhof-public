@@ -9,8 +9,18 @@ from __future__ import annotations
 
 import html
 import unicodedata
+from decimal import ROUND_HALF_UP, Decimal
 
 import pandas as pd
+
+
+def fixed(v, places: int = 1) -> str:
+    """v with `places` decimals, halves rounded up (1.25 -> 1.3), as in normal
+    rounding. Python's own formatting rounds halves to the even digit (1.25 -> 1.2),
+    and floats like 1.15 are stored a hair low, so first trim the float noise
+    at 9 decimals, then round half up."""
+    d = Decimal(f"{float(v):.9f}")
+    return str(d.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
 
 MAX_YEARS = 10           # since 2015
 MAX_YEARS_OLD_RULE = 15  # before 2015, and for players grandfathered in 2015
@@ -484,7 +494,7 @@ def render_table(m: dict, player_links: dict | None = None, voter_links: dict | 
     def pct_cell(v):
         return (
             f'<td class="c pct" style="background-image:linear-gradient(to top,'
-            f'var(--bar) {v:.1f}%,transparent {v:.1f}%)">{v:.1f}%</td>'
+            f'var(--bar) {fixed(v)}%,transparent {fixed(v)}%)">{fixed(v)}%</td>'
         )
 
     def maybe_pct(v):

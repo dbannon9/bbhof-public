@@ -15,7 +15,7 @@
   {%- elif n.kind == 'last' %}{{ dim('Last Year') }}
   {%- elif n.kind == 'elim' %}{{ dim('Eliminated') }}
   {%- elif n.kind == 'done' %}{{ dim(done_label) }}
-  {%- else %}{{ '%.1f' % n.pct }}%{% endif -%}
+  {%- else %}{{ n.pct|fixed(1) }}%{% endif -%}
 {%- endmacro %}
 {% macro need_votes(n) -%}
   {%- if n.kind == 'none' %}{{ dim('—') }}
@@ -73,20 +73,20 @@
           <span class="yr{% if r.is_new %} new{% elif r.is_last %} last{% endif %}">{{ r.ordinal }}</span></td>
         {% if official_n %}
         {% if r.off_votes is not none %}
-        <td class="num fill" style="--pct:{{ '%.1f' % r.off_pct }}%">{{ '%.1f' % r.off_pct }}%</td>
+        <td class="num fill" style="--pct:{{ r.off_pct|fixed(1) }}%">{{ r.off_pct|fixed(1) }}%</td>
         <td class="num">{{ r.off_votes }}</td>
         {% else %}<td class="num"></td><td class="num"></td>{% endif %}
         {% endif %}
-        <td class="num fill" style="--pct:{{ '%.1f' % r.pct }}%">{{ '%.1f' % r.pct }}%</td>
+        <td class="num fill" style="--pct:{{ r.pct|fixed(1) }}%">{{ r.pct|fixed(1) }}%</td>
         <td class="num">{{ r.votes }}</td>
         {% if private_n %}
         {% if r.off_votes is not none %}{% set pv = r.off_votes - r.votes %}
-        <td class="num fill" style="--pct:{{ '%.1f' % (pv / private_n * 100) }}%">{{ '%.1f' % (pv / private_n * 100) }}%</td>
+        <td class="num fill" style="--pct:{{ (pv / private_n * 100)|fixed(1) }}%">{{ (pv / private_n * 100)|fixed(1) }}%</td>
         <td class="num">{{ pv }}</td>
         {% else %}<td class="num"></td><td class="num"></td>{% endif %}
         {% endif %}
         {% if show_ft %}
-        {% if r.nr_pct is not none %}<td class="num fill" style="--pct:{{ '%.1f' % r.nr_pct }}%">{{ '%.1f' % r.nr_pct }}%</td>
+        {% if r.nr_pct is not none %}<td class="num fill" style="--pct:{{ r.nr_pct|fixed(1) }}%">{{ r.nr_pct|fixed(1) }}%</td>
         {% else %}<td class="num"></td>{% endif %}
         {% endif %}
         {% if show_changes %}
@@ -113,7 +113,7 @@
       <thead><tr><th>Ballots</th><th class="num">Count</th><th class="num">Average Ballot Size</th></tr></thead>
       <tbody>
       {% for label, n, avg in sizes.rows %}
-        <tr><td>{{ label }}</td><td class="num">{{ "{:,}".format(n) }}</td><td class="num">{{ '%.2f' % avg }}</td></tr>
+        <tr><td>{{ label }}</td><td class="num">{{ "{:,}".format(n) }}</td><td class="num">{{ avg|fixed(2) }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
